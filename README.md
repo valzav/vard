@@ -12,6 +12,7 @@ The compiler checks a specification, and its evaluator decides attempts and chec
 - `vard verify` checks one transition of an implementation against an application model.
 - `vard snapshot` reads an application model's state from a Postgres database or a SQLite file.
 - `vard requirements` prints what a `.vard` file must meet, for an agent to read before it implements or refines the file: the file's chain whole, then what it imports, reads, and names.
+- `vard docs` prints the paths of the documents that the installation holds, such as the language reference.
 
 An installed Python package can add commands of its own to `vard` ([docs/cli.md](docs/cli.md#commands-of-other-packages)).
 

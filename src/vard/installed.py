@@ -102,13 +102,17 @@ def _kind(found: metadata.EntryPoint) -> str:
 
 
 def _registered(name: str) -> list[metadata.EntryPoint]:
-    """Every entry point that registers a plugin's name, for any interface. A group of
-    another name, such as `vard.plugins.docs.1`, registers no plugin."""
+    """Every entry point that registers a plugin's name, for any interface."""
+    return [found for found in plugins() if found.name == name]
+
+
+def plugins() -> list[metadata.EntryPoint]:
+    """Every entry point that registers a plugin, for any interface. A group of another
+    name, such as `vard.plugins.docs.1`, registers no plugin."""
     return [
         found
         for found in metadata.entry_points()
-        if found.name == name
-        and _kind(found) in (GENERATORS, SOURCES)
+        if _kind(found) in (GENERATORS, SOURCES)
         and found.group.rpartition(".")[2].isascii()
         and found.group.rpartition(".")[2].isdecimal()
     ]

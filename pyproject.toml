@@ -41,16 +41,23 @@ packages = ["src/vard"]
 # The table is no tracked file: the build step writes it into the package.
 artifacts = ["src/vard/vard.table"]
 
+# `vard docs` lists these. A test fails when a document of docs/ is missing here.
+[tool.hatch.build.targets.wheel.force-include]
+"docs/agent-guide.md" = "vard/docs/agent-guide.md"
+"docs/cli.md" = "vard/docs/cli.md"
+"docs/language-reference.md" = "vard/docs/language-reference.md"
+"docs/plugins.md" = "vard/docs/plugins.md"
+
 [tool.hatch.build.targets.wheel.hooks.custom]
 
 # A source distribution holds the files that a build reads and nothing else of the
 # repository. Hatchling adds pyproject.toml, hatch_build.py, README.md, and LICENSE.
 [tool.hatch.build.targets.sdist]
-only-include = ["src/vard"]
+only-include = ["src/vard", "docs"]
 
-# Rebuild the table whenever a source of it changes; the defaults watch only pyproject.toml.
+# Rebuild the package whenever a source of the table or a document changes; the defaults watch only pyproject.toml.
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "hatch_build.py" }, { file = "src/vard/vard.lark" }, { file = "src/vard/grammar.py" }]
+cache-keys = [{ file = "pyproject.toml" }, { file = "hatch_build.py" }, { file = "src/vard/vard.lark" }, { file = "src/vard/grammar.py" }, { file = "docs/*.md" }]
 
 # Vard's own plugins are packages of this repository, one folder each.
 [tool.uv.workspace]

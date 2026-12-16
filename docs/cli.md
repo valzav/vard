@@ -1,6 +1,6 @@
 # The vard command
 
-`vard` checks Vard sources, runs scenarios, decides attempts for hooks, checks an implementation's transitions, reads a model's state from a host's database, and prints what a file must meet. [language-reference.md](language-reference.md) describes the language that these commands read. An installed package can add commands of its own ([Commands of other packages](#commands-of-other-packages)).
+`vard` checks Vard sources, runs scenarios, decides attempts for hooks, checks an implementation's transitions, reads a model's state from a host's database, prints what a file must meet, and prints where its documents are. [language-reference.md](language-reference.md) describes the language that these commands read. An installed package can add commands of its own ([Commands of other packages](#commands-of-other-packages)).
 
 ## Contents
 
@@ -13,6 +13,7 @@
 - [vard verify](#vard-verify)
 - [vard snapshot](#vard-snapshot)
 - [vard requirements](#vard-requirements)
+- [vard docs](#vard-docs)
 - [Commands of other packages](#commands-of-other-packages)
 - [Snapshot formats](#snapshot-formats)
 - [Markdown scenario files](#markdown-scenario-files)
@@ -24,7 +25,7 @@
 | Python 3.13 or later, and [uv](https://docs.astral.sh/uv/) | Every command. |
 | A Postgres server | `vard snapshot` without `--sqlite`, which reads from it. Python's `sqlite3` reads a SQLite file. |
 
-When `uv` installs the package, it builds the parser table: the parser of the grammar `src/vard/vard.lark`, which every command reads from the package and none builds. `uv` builds the table again when the grammar, `src/vard/grammar.py`, or `hatch_build.py` changes. The build needs no compiler. A command reads the table when it first parses a file. One that finds no table, a table that it cannot read, or a table that was built from another grammar, from another text of `src/vard/grammar.py`, or with another version of Lark, parses nothing: it exits 2 and prints on stderr a message that says to reinstall Vard. The message names `uv sync --reinstall-package vard`, which does that in a uv project that installs Vard, as this repository is; an installation that another tool made is reinstalled with that tool. For `vard decide`, that is a refusal. Run every command through `uv` from the repository root:
+When `uv` installs the package, it builds the parser table: the parser of the grammar `src/vard/vard.lark`, which each command that parses a file reads from the package, and none builds. `uv` builds the table again when the grammar, `src/vard/grammar.py`, or `hatch_build.py` changes. The build needs no compiler. A command reads the table when it first parses a file. One that finds no table, a table that it cannot read, or a table that was built from another grammar, from another text of `src/vard/grammar.py`, or with another version of Lark, parses nothing: it exits 2 and prints on stderr a message that says to reinstall Vard. The message names `uv sync --reinstall-package vard`, which does that in a uv project that installs Vard, as this repository is; an installation that another tool made is reinstalled with that tool. For `vard decide`, that is a refusal. Run every command through `uv` from the repository root:
 
 ```sh
 uv run vard check examples/shop/ui.vard
@@ -38,7 +39,7 @@ Every command takes `--source NAME=PATH`, which reads the import source NAME fro
 uv run vard check spec/ui.vard --source ui=../ui-terms
 ```
 
-Every command reads the nearest `vard.toml` above the file that it reads, or above the current folder when it takes no file. A `vard.toml` that does not parse, a section or a key that it does not know, and a `[project]` whose `notation` is missing or is not the notation that this Vard reads stop the command with exit 2; `vard check` reports them as a problem, with exit 1 ([language-reference.md §10.4](language-reference.md#104-vardtoml)).
+Every command except `vard docs`, which reads no file of a project, reads the nearest `vard.toml` above the file that it reads, or above the current folder when it takes no file. A `vard.toml` that does not parse, a section or a key that it does not know, and a `[project]` whose `notation` is missing or is not the notation that this Vard reads stop the command with exit 2; `vard check` reports them as a problem, with exit 1 ([language-reference.md §10.4](language-reference.md#104-vardtoml)).
 
 ## Exit codes
 
@@ -50,6 +51,7 @@ Every command reads the nearest `vard.toml` above the file that it reads, or abo
 | `verify` | The transition conforms. | It does not conform. | It could not be checked. |
 | `snapshot` | The snapshot is printed. | | The state could not be read. |
 | `requirements` | The requirements are printed. | | A file, a parent, an imported name, or an imported rule cannot be found, a file does not parse, or the walk of the imported descriptions passes Python's limit of nested calls. |
+| `docs` | The paths are printed. | | The installation holds no documents. |
 
 A command that parses a file also exits 2, whatever the table says of that code, when the installation holds no parser table that it can use ([Prerequisites](#prerequisites)).
 
@@ -386,6 +388,16 @@ A description printed without its terms keeps its mark, its `>` lines, its `rule
 
 The command judges nothing: it prints also for a file that `vard check` rejects. A qualified read `D.x` that names nothing of the description `D` brings nothing, whether it reads a field of a local name `D` or a name that `D` lacks, which `vard check` reports.
 
+## vard docs
+
+```text
+vard docs
+```
+
+Prints the path of each document that the installation holds, one path on a line, so that an agent in a project that uses Vard reads the documents of the version that it runs. The documents of Vard come first: the [agent guide](agent-guide.md), this document, the [language reference](language-reference.md), and [plugins.md](plugins.md). The documents of each other installed package that registers a command or a plugin follow.
+
+A link between two documents of one package works in the installation. A link to another file, such as an example, works only in the repository of the package.
+
 ## Commands of other packages
 
 An installed Python package can add commands to `vard`. Install it in the environment that runs `vard`. `vard --help` then lists each command with the name of its package, and `vard NAME --help` describes it. A command of a package takes [`--source`](#common-option), as every command does, and its own document says what its exit codes mean.
@@ -393,7 +405,7 @@ An installed Python package can add commands to `vard`. Install it in the enviro
 A package changes no command of Vard:
 
 - The name of a command of Vard stays Vard's. A command that a package registers under such a name is not listed and does not run.
-- A command of Vard reads nothing of the packages that add commands. `vard decide` therefore decides in the same way whatever is installed beside it.
+- A command of Vard reads nothing of the packages that add commands, except `vard docs`, which reads the names of their installed files. `vard decide` therefore decides in the same way whatever is installed beside it.
 - The code of a package runs only when one of its commands is asked for. `vard --help` reads the names from the packages' metadata.
 
 The command exits 2, with a message that names the package, when its code cannot be loaded, when it is not a `Command`, and when two packages register its name.
@@ -431,6 +443,16 @@ command = Command(configure, run)
 ```
 
 `configure` adds the description and the arguments of the command to its parser, which is an `argparse.ArgumentParser`. `run` gets the parsed arguments and returns the exit code. When `run` raises an error of a file that Vard cannot read as a specification, such as `vard.parse.CompileError`, `vard` prints its message and exits 2, as it does for its own commands.
+
+`vard docs` lists the documents of the package: the Markdown files directly in the folder `docs` of its Python package, such as `vard_count/docs/guide.md`. It finds them in the package's record of its installed files. The record of an editable install does not name a file that lies beside the modules, so keep the documents outside the Python package and have the build add them. With Hatchling, this does so for a wheel and for an editable install, and `uv sync` then installs the package again when a document changes:
+
+```toml
+[tool.hatch.build.targets.wheel.force-include]
+"docs/guide.md" = "vard_count/docs/guide.md"
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "docs/*.md" }]
+```
 
 Vard promises only what this section says. The other modules that a command imports, such as `vard.application` above, can change with every version, so a package that adds a command names the exact version of `vard` that it was written for. A plugin that gives a source has promises of its own ([plugins.md](plugins.md#what-vard-promises)).
 
