@@ -444,11 +444,14 @@ command = Command(configure, run)
 
 `configure` adds the description and the arguments of the command to its parser, which is an `argparse.ArgumentParser`. `run` gets the parsed arguments and returns the exit code. When `run` raises an error of a file that Vard cannot read as a specification, such as `vard.parse.CompileError`, `vard` prints its message and exits 2, as it does for its own commands.
 
-`vard docs` lists the documents of the package: the Markdown files directly in the folder `docs` of its Python package, such as `vard_count/docs/guide.md`. It finds them in the package's record of its installed files. The record of an editable install does not name a file that lies beside the modules, so keep the documents outside the Python package and have the build add them. With Hatchling, this does so for a wheel and for an editable install:
+`vard docs` lists the documents of the package: the Markdown files directly in the folder `docs` of its Python package, such as `vard_count/docs/guide.md`. It finds them in the package's record of its installed files. The record of an editable install does not name a file that lies beside the modules, so keep the documents outside the Python package and have the build add them. With Hatchling, this does so for a wheel and for an editable install, and `uv sync` then installs the package again when a document changes:
 
 ```toml
 [tool.hatch.build.targets.wheel.force-include]
 "docs/guide.md" = "vard_count/docs/guide.md"
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "docs/*.md" }]
 ```
 
 Vard promises only what this section says. The other modules that a command imports, such as `vard.application` above, can change with every version, so a package that adds a command names the exact version of `vard` that it was written for. A plugin that gives a source has promises of its own ([plugins.md](plugins.md#what-vard-promises)).

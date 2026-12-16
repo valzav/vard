@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from importlib import metadata
 from pathlib import Path
 from unittest import mock
 
@@ -52,17 +54,17 @@ class Docs(unittest.TestCase):
 
     def test_it_lists_the_documents_of_the_repository_first(self):
         tracked = subprocess.run(
-            ["git", "ls-files", "--", "docs/*.md"],
+            ["git", "ls-files", "-z", "--", "docs/*.md"],
             cwd=ROOT,
             capture_output=True,
             check=True,
             text=True,
-        ).stdout.split()
+        ).stdout.split("\0")
         code, lines, err = run()
         self.assertEqual((code, err), (0, ""))
         own = [Path(line) for line in lines if f"{os.sep}vard{os.sep}docs" in line]
         self.assertEqual(lines[: len(own)], [str(p) for p in own])
-        self.assertEqual([f"docs/{p.name}" for p in own], sorted(tracked))
+        self.assertEqual([f"docs/{p.name}" for p in own], sorted(filter(None, tracked)))
         for path in own:
             with self.subTest(path.name):
                 source = ROOT / "docs" / path.name
@@ -73,11 +75,20 @@ class Docs(unittest.TestCase):
         self.install("vard-b", "vard.commands", "vard_b/docs/b.md", "vard_b/docs/a.md")
         self.install("vard-a", "vard.sources.1", "vard_a/docs/z.md")
         self.install("vard-c", "vard.plugins.2", "vard_c/docs/c.md")
-        files = ("vard_a/docs/z.md", "vard_b/docs/a.md", "vard_b/docs/b.md")
-        self.assertEqual(
-            [line for line in run()[1] if line not in before],
-            [str(self.site / file) for file in (*files, "vard_c/docs/c.md")],
-        )
+        added = [
+            str(self.site / file)
+            for file in (
+                "vard_a/docs/z.md",
+                "vard_b/docs/a.md",
+                "vard_b/docs/b.md",
+                "vard_c/docs/c.md",
+            )
+        ]
+        lines = run()[1]
+        self.assertEqual([line for line in lines if line not in before], added)
+        own = [line for line in lines if f"{os.sep}vard{os.sep}docs" in line]
+        self.assertEqual(lines[: len(own)], own)
+        self.assertTrue(own)
 
     def test_it_lists_no_other_file(self):
         before = run()[1]
@@ -97,10 +108,17 @@ class Docs(unittest.TestCase):
         self.install("notes", "vard.sources.docs.1", "notes/docs/guide.md")
         self.assertEqual(run()[1], before)
 
-    def test_it_lists_no_file_that_is_not_there(self):
+    def test_it_lists_no_file_inside_an_archive(self):
         before = run()[1]
         self.install("vard-e", "vard.commands", "vard_e/docs/guide.md")
-        (self.site / "vard_e/docs/guide.md").unlink()
+        self.assertEqual(len(run()[1]), len(before) + 1)
+        archive = shutil.make_archive(str(self.site / "packed"), "zip", self.site)
+        sys.path.remove(str(self.site))
+        sys.path.insert(0, archive)
+        self.addCleanup(sys.path.insert, 0, str(self.site))
+        self.addCleanup(sys.path.remove, archive)
+        found = [e.name for e in metadata.entry_points(group="vard.commands")]
+        self.assertIn("x", found)
         self.assertEqual(run()[1], before)
 
     def test_an_installation_without_documents_exits_2(self):
