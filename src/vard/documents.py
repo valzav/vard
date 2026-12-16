@@ -11,16 +11,18 @@ from __future__ import annotations
 from importlib import metadata
 from pathlib import Path
 
+from vard import command, installed
+
 OWN = "vard"
 
 
 def documents() -> list[Path]:
     """The path of each document: those of Vard, then those of each other package that
-    registers something for Vard, by the package's name."""
+    registers a command or a plugin, by the package's name."""
     packages = {
         found.dist.name: found.dist
-        for found in metadata.entry_points()
-        if found.group.startswith("vard.") and found.dist is not None
+        for found in (*metadata.entry_points(group=command.GROUP), *installed.plugins())
+        if found.dist is not None
     }
     packages.pop(OWN, None)
     others = [packages[name] for name in sorted(packages)]
@@ -32,8 +34,14 @@ def documents() -> list[Path]:
 
 
 def _of(package: metadata.Distribution) -> list[Path]:
-    return sorted(
+    """The documents of one package. The folder of its metadata is no Python package, and
+    a file inside an archive on Python's path has no path that a reader can open."""
+    paths = [
         Path(str(package.locate_file(file)))
         for file in package.files or []
-        if len(file.parts) == 3 and file.parts[1] == "docs" and file.suffix == ".md"
-    )
+        if len(file.parts) == 3
+        and file.parts[0].isidentifier()
+        and file.parts[1] == "docs"
+        and file.suffix == ".md"
+    ]
+    return sorted(path for path in paths if path.is_file())

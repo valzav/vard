@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,7 +14,7 @@ from unittest import mock
 
 from vard import cli, documents
 
-DOCS = Path(__file__).parent.parent / "docs"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def run() -> tuple[int, list[str], str]:
@@ -39,7 +41,7 @@ class Docs(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("raise RuntimeError\n" if file.endswith(".py") else "#\n")
         info = self.site / f"{module}-1.dist-info"
-        info.mkdir()
+        info.mkdir(exist_ok=True)
         (info / "METADATA").write_text(
             f"Metadata-Version: 2.1\nName: {name}\nVersion: 1\n"
         )
@@ -48,31 +50,57 @@ class Docs(unittest.TestCase):
             "".join(f"{file},,\n" for file in (f"{module}/__init__.py", *files))
         )
 
-    def test_it_lists_each_document_of_the_repository(self):
+    def test_it_lists_the_documents_of_the_repository_first(self):
+        tracked = subprocess.run(
+            ["git", "ls-files", "--", "docs/*.md"],
+            cwd=ROOT,
+            capture_output=True,
+            check=True,
+            text=True,
+        ).stdout.split()
         code, lines, err = run()
         self.assertEqual((code, err), (0, ""))
-        listed = {Path(line).name: Path(line) for line in lines}
-        self.assertEqual(sorted(listed), sorted(p.name for p in DOCS.glob("*.md")))
-        for name, path in listed.items():
-            with self.subTest(name):
-                self.assertEqual(path.read_bytes(), (DOCS / name).read_bytes())
+        own = [Path(line) for line in lines if f"{os.sep}vard{os.sep}docs" in line]
+        self.assertEqual(lines[: len(own)], [str(p) for p in own])
+        self.assertEqual([f"docs/{p.name}" for p in own], sorted(tracked))
+        for path in own:
+            with self.subTest(path.name):
+                source = ROOT / "docs" / path.name
+                self.assertEqual(path.read_bytes(), source.read_bytes())
 
-    def test_the_documents_of_other_packages_follow(self):
+    def test_the_documents_of_other_packages_follow_by_name(self):
+        before = run()[1]
         self.install("vard-b", "vard.commands", "vard_b/docs/b.md", "vard_b/docs/a.md")
         self.install("vard-a", "vard.sources.1", "vard_a/docs/z.md")
-        own = documents.documents()[:-3]
-        self.assertEqual([p.parent.parent.name for p in own], ["vard"] * len(own))
-        site = [str(self.site / f) for f in ("vard_a/docs/z.md", "vard_b/docs/a.md")]
+        self.install("vard-c", "vard.plugins.2", "vard_c/docs/c.md")
+        files = ("vard_a/docs/z.md", "vard_b/docs/a.md", "vard_b/docs/b.md")
         self.assertEqual(
-            run()[1][len(own) :], [*site, str(self.site / "vard_b/docs/b.md")]
+            [line for line in run()[1] if line not in before],
+            [str(self.site / file) for file in (*files, "vard_c/docs/c.md")],
         )
 
-    def test_it_lists_no_other_file_and_no_other_package(self):
+    def test_it_lists_no_other_file(self):
         before = run()[1]
         self.install(
-            "vard-c", "vard.commands", "vard_c/README.md", "vard_c/docs/data.json"
+            "vard-d",
+            "vard.commands",
+            "vard_d/README.md",
+            "vard_d/docs/data.json",
+            "vard_d/docs/deep/more.md",
+            "vard_d-1.dist-info/docs/outside.md",
         )
+        self.assertEqual(run()[1], before)
+
+    def test_it_lists_no_package_without_a_command_or_a_plugin(self):
+        before = run()[1]
         self.install("another", "console_scripts", "another/docs/guide.md")
+        self.install("notes", "vard.sources.docs.1", "notes/docs/guide.md")
+        self.assertEqual(run()[1], before)
+
+    def test_it_lists_no_file_that_is_not_there(self):
+        before = run()[1]
+        self.install("vard-e", "vard.commands", "vard_e/docs/guide.md")
+        (self.site / "vard_e/docs/guide.md").unlink()
         self.assertEqual(run()[1], before)
 
     def test_an_installation_without_documents_exits_2(self):
