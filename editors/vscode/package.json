@@ -1,0 +1,100 @@
+{
+  "name": "vard",
+  "displayName": "Vard",
+  "description": "Syntax highlighting, bracket matching, and indentation for the Vard notation.",
+  "version": "0.1.0",
+  "publisher": "valzav",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/valzav/vard",
+    "directory": "editors/vscode"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "vard",
+        "aliases": [
+          "Vard"
+        ],
+        "extensions": [
+          ".vard"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[vard]": {
+        "editor.semanticHighlighting.enabled": true,
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true
+      }
+    },
+    "semanticTokenTypes": [
+      {
+        "id": "boolean",
+        "description": "true or false."
+      },
+      {
+        "id": "builtinConstant",
+        "superType": "enumMember",
+        "description": "A constant of the notation, such as absent."
+      },
+      {
+        "id": "escape",
+        "superType": "string",
+        "description": "An escape sequence inside quoted text."
+      },
+      {
+        "id": "interpolation",
+        "description": "The braces of an {EXPR} hole inside quoted text."
+      },
+      {
+        "id": "instruction",
+        "description": "A > line: prose for the agent."
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "vard",
+        "scopes": {
+          "boolean": [
+            "constant.language.boolean"
+          ],
+          "builtinConstant": [
+            "constant.language"
+          ],
+          "escape": [
+            "constant.character.escape"
+          ],
+          "interpolation": [
+            "punctuation.section.embedded"
+          ],
+          "instruction": [
+            "markup.quote"
+          ]
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tree-sitter build --wasm -o vard.wasm ../tree-sitter-vard && mkdir -p queries && cp ../zed/languages/vard/highlights.scm queries/ && cp ../../LICENSE .",
+    "test": "npm run build && node --test",
+    "package": "npm run build && vsce package"
+  },
+  "dependencies": {
+    "web-tree-sitter": "0.27.3"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  }
+}

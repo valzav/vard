@@ -4,8 +4,9 @@
 |---|---|
 | `tree-sitter-vard/` | A structural tree-sitter grammar for Vard: `grammar.js`, the indentation scanner `src/scanner.c`, the generated parser in `src/`, and corpus tests in `test/corpus/` |
 | `zed/` | A Zed extension that uses the grammar: highlights, an outline, bracket pairs, and indentation for `.vard` files and for ```` ```vard ```` and ```` ```contract ```` fences in Markdown |
+| `vscode/` | A VS Code extension: the `vard` language for `.vard` files with comments, bracket pairs, and indentation, and highlighting that runs the grammar and the highlight query of `zed/` |
 | `test/` | `highlights.vard`, a sample that states the capture of its words, and `highlights.py`, which checks the highlight query against it |
-| `check.sh` | The checks of both, which `scripts/check.sh` runs |
+| `check.sh` | The checks of all three, which `scripts/check.sh` runs |
 
 ## What the grammar reads
 
@@ -17,15 +18,30 @@ Vard's keywords are contextual: `status`, `type`, and `requires` are also field 
 
 In Zed, run `zed: install dev extension` and choose the `editors/zed` folder. Zed clones the repository that `repository` in `zed/extension.toml` names, checks out the commit that `rev` names, and builds the grammar from `path`. To build from your own clone, set `repository` to its `file://` URL.
 
+## Installing the VS Code extension
+
+In `editors/vscode`, run `npm install` once, and then:
+
+```sh
+npm run package
+code --install-extension vard-0.1.0.vsix --force
+```
+
+`npm run package` runs `npm run build` first, which builds `vard.wasm` from `tree-sitter-vard` with `tree-sitter build --wasm`, copies `zed/languages/vard/highlights.scm` to `queries/`, and copies the repository's `LICENSE`; git ignores all three. The first build with `--wasm` downloads the wasi-sdk and binaryen to tree-sitter's cache. After a change to the grammar or to the highlight query, package and install the extension again, and run `Developer: Reload Window` in VS Code.
+
+VS Code runs no tree-sitter grammar itself, so the extension parses the text with `web-tree-sitter`, runs the highlight query, and gives VS Code the captures as semantic tokens. Where several patterns capture one node, the later pattern wins, as in Zed. A semantic token can neither overlap another nor span lines, so the extension gives each character the token of the innermost capture that holds it. `CAPTURES` in `vscode/highlight.js` names the token type of each capture. Token types that VS Code does not define, such as `instruction` for a `>` line, have TextMate scopes in `package.json` for themes that do not name them. The extension turns semantic highlighting on for Vard files, because a theme that leaves it off would show them without colors. It does not highlight ```` ```vard ```` fences in Markdown.
+
 ## Changing the grammar
 
 1. Edit `tree-sitter-vard/grammar.js` or `src/scanner.c`.
 2. Run `tree-sitter generate` and `tree-sitter test` in `tree-sitter-vard`. Generate with tree-sitter 0.26.9: 0.26.11 drops `ſ` and the Kelvin sign `K` from negated character classes, so its parser rejects quoted text that holds them, and the corpus case "Quoted text holds any character" fails. When a change to the expected trees is intended, run `tree-sitter test --update` and read the diff of `test/corpus`.
 3. Commit the grammar, then set `rev` in `zed/extension.toml` to that commit and commit again. `check.sh` fails while the grammar at `rev` differs from the working tree.
 4. Merge the pull request with a merge commit, not a squash or a rebase. Zed fetches the commit that `rev` names, and a squash or a rebase leaves that commit only on the pull request's branch. Do not rebase the branch after the commit that `rev` names.
-5. In Zed's extensions page, rebuild the Vard dev extension.
+5. In Zed's extensions page, rebuild the Vard dev extension. Package and install the VS Code extension again.
 
 A change to a query file alone needs no new `rev`, because Zed reads the queries from the extension folder; rebuild the extension to load them.
+
+A new capture name in `zed/languages/vard/highlights.scm` needs a row in `CAPTURES` of `vscode/highlight.js`; the test of the VS Code extension fails until it has one.
 
 ## Changing the highlights
 
@@ -46,4 +62,6 @@ A word that the shape of its line does not decide keeps no color, or the color t
 nix shell nixpkgs#tree-sitter -c editors/check.sh
 ```
 
-The script needs `tree-sitter`, `node`, `uv`, and a C compiler on PATH. It checks that the committed `grammar.json` and `node-types.json` are generated from `grammar.js`, runs the corpus tests with the committed parser, parses every tracked `.vard` file and every ```` ```contract ```` and ```` ```vard ```` fence without an error, compiles every Zed query against the grammar, and checks the `rev` of `zed/extension.toml`. `test/highlights.py` builds on the grammar that `tree-sitter build` makes and runs the highlight query with py-tree-sitter: it checks the captures that `test/highlights.vard` states, and runs the query on that file, on every tracked `.vard` file, and on every fence once without a limit and once with Zed's limit, and reports each capture that the limit drops. py-tree-sitter bundles an older tree-sitter than the commit that Zed pins, and the check runs the query over a whole file, while Zed runs it over the rows it shows. It does not check how Zed renders the highlights.
+The script needs `tree-sitter`, `node`, `npm`, `uv`, and a C compiler on PATH. It checks that the committed `grammar.json` and `node-types.json` are generated from `grammar.js`, runs the corpus tests with the committed parser, parses every tracked `.vard` file and every ```` ```contract ```` and ```` ```vard ```` fence without an error, compiles every Zed query against the grammar, and checks the `rev` of `zed/extension.toml`. `test/highlights.py` builds on the grammar that `tree-sitter build` makes and runs the highlight query with py-tree-sitter: it checks the captures that `test/highlights.vard` states, and runs the query on that file, on every tracked `.vard` file, and on every fence once without a limit and once with Zed's limit, and reports each capture that the limit drops. py-tree-sitter bundles an older tree-sitter than the commit that Zed pins, and the check runs the query over a whole file, while Zed runs it over the rows it shows. It does not check how Zed renders the highlights.
+
+Last, the script installs the dependencies of `vscode/` with `npm ci` and runs `npm test` there. The test builds `vard.wasm`, runs the highlight query with `web-tree-sitter`, and checks that each word of `test/highlights.vard` gets the stated capture, and the token that `CAPTURES` names for that capture. It also checks that `CAPTURES` names every capture of the query and no other, and that an inner capture, such as the braces of an `{EXPR}` hole, splits the token of the quoted text around it. It does not start VS Code, so it does not check how VS Code renders the tokens.

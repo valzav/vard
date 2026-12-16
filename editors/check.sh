@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks of the tree-sitter grammar and the Zed extension. scripts/check.sh runs it.
-# It needs tree-sitter, node, uv, and a C compiler on PATH.
+# It needs tree-sitter, node, npm, uv, and a C compiler on PATH.
 #
 # 1. The committed grammar.json and node-types.json are generated from grammar.js.
 #    parser.c is not compared: its text depends on the tree-sitter version.
@@ -11,7 +11,9 @@
 # 5. The highlight query gives the words of editors/test/highlights.vard the captures
 #    that the file states, and Zed's limit of matches in progress drops no capture of
 #    that file, of a tracked .vard file, or of a fence.
-# 6. The grammar at the commit that editors/zed/extension.toml names is the grammar
+# 6. The VS Code extension gives each word of editors/test/highlights.vard the stated
+#    capture and the token of that capture, and nests inner tokens in outer ones.
+# 7. The grammar at the commit that editors/zed/extension.toml names is the grammar
 #    in the working tree, because Zed builds the grammar from that commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -59,6 +61,9 @@ echo "compiled the queries in $queries"
 
 tree-sitter build -o "$scratch/vard.so" "$grammar" >/dev/null
 uv run --quiet python editors/test/highlights.py "$scratch/vard.so" "$queries/highlights.scm" editors/test/highlights.vard "${sources[@]}"
+
+# --ignore-scripts: the test needs web-tree-sitter alone, and no install script runs.
+(cd editors/vscode && npm ci --ignore-scripts --no-audit --no-fund --silent && npm test --silent)
 
 rev=$(sed -n 's/^rev = "\(.*\)"$/\1/p' editors/zed/extension.toml)
 if ! git diff --quiet "$rev" -- "$grammar"; then
