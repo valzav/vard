@@ -1,0 +1,6 @@
+node_modules/
+# npm run build writes these from the grammar, the Zed query, and the repository's license.
+vard.wasm
+queries/
+LICENSE
+*.vsix
