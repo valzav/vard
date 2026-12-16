@@ -2,6 +2,8 @@
 
 This guide is for a coding agent in a project whose specification is written in Vard: an agent that changes the specification, or implements it. It says what to run, in which order, what each failure asks of the agent, and what a report must say. [language-reference.md](language-reference.md) states the language, and [cli.md](cli.md) states every command, its options, and its exit codes. [AGENTS.md](../AGENTS.md) says how to work on Vard itself, which this guide does not cover.
 
+`vard docs` prints the paths of these documents in the installed version of Vard. Read them there, and not on the web, where they can describe another version.
+
 The examples run in [tests/fixtures/crm](../tests/fixtures/crm), a small project: its `vard.toml` lists the files of its specification in `specs/`. Every command runs from the folder of `vard.toml`. The examples write `vard`; run it as your installation does, such as `uv run vard` in a clone of Vard.
 
 ## Where a rule goes
@@ -117,6 +119,7 @@ These commands run no code of the implementation, so no row here asks for a chan
 | You see | It means | Change | Report |
 |---|---|---|---|
 | `vard snapshot` or `vard requirements`: exit 2 | The command gave no output to rely on: a file does not check or is not found, or the state could not be read. | What `vard check` reports. For `vard snapshot`, the state map or the connection to the database. | Nothing. |
+| `vard docs`: exit 2 | The installation of Vard holds no documents. | The environment: reinstall Vard, as the message says. | Nothing. |
 | Any command: a message that names Vard's parser table and ends with `reinstall Vard` and a command of `uv` in parentheses, and exit 2 | The installation of Vard cannot parse a file: its parser table is missing, cannot be read, or was built from another grammar, from another text of Vard's module `grammar.py`, or with another version of Lark. The command judged nothing. | The environment: reinstall Vard with the tool that installed it. In a uv project that installs Vard, that is the command that the message names. Then run the command again. | Never that the command passed. |
 | Any command: a message that names a command and the package or the packages that register it, and exit 2 | An installed package adds the command to `vard`, and the command cannot run: its code fails when Vard loads it, or two packages register its name. The command judged nothing. | The environment: install the version of the package that fits the installed Vard, or uninstall one of the two packages. Then run the command again. | Never that the command passed. |
 | Any command: a Python traceback, a message that names the wrong place, or a message that offers a fix that its place refuses | A defect of Vard. | Nothing in the project that hides it. | The command, its input, and its output, so that the person can report the defect to Vard. |

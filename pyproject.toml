@@ -31,7 +31,7 @@ Repository = "https://github.com/valzav/vard"
 [project.scripts]
 vard = "vard.cli:main"
 
-# Hatchling builds the package, and its one build step writes the parser table (hatch_build.py), so the build requirements pin the Lark that reads it.
+# Hatchling builds the package, and its one build step writes the parser table and adds the documents (hatch_build.py), so the build requirements pin the Lark that reads it.
 [build-system]
 requires = ["hatchling>=1.27", "lark==1.3.1"]
 build-backend = "hatchling.build"
@@ -46,11 +46,11 @@ artifacts = ["src/vard/vard.table"]
 # A source distribution holds the files that a build reads and nothing else of the
 # repository. Hatchling adds pyproject.toml, hatch_build.py, README.md, and LICENSE.
 [tool.hatch.build.targets.sdist]
-only-include = ["src/vard"]
+only-include = ["src/vard", "docs"]
 
-# Rebuild the table whenever a source of it changes; the defaults watch only pyproject.toml.
+# Rebuild the package whenever a source of the table or a document changes; the defaults watch only pyproject.toml.
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "hatch_build.py" }, { file = "src/vard/vard.lark" }, { file = "src/vard/grammar.py" }]
+cache-keys = [{ file = "pyproject.toml" }, { file = "hatch_build.py" }, { file = "src/vard/vard.lark" }, { file = "src/vard/grammar.py" }, { file = "docs/*.md" }]
 
 # Vard's own plugins are packages of this repository, one folder each.
 [tool.uv.workspace]

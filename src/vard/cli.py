@@ -1,6 +1,6 @@
 """The command `vard`: `vard check`, `vard scenarios`, `vard decide`, `vard verify`,
-`vard snapshot`, and `vard requirements`, and the commands that installed packages add
-(vard.command)."""
+`vard snapshot`, `vard requirements`, and `vard docs`, and the commands that installed
+packages add (vard.command)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from vard import (
     command,
     db_snapshot,
     decide,
+    documents,
     grammar,
     model_scenarios,
     notation,
@@ -167,6 +168,11 @@ def main(argv: list[str] | None = None) -> int:
         help="print a file's requirements: its chain whole, then what it imports, reads, and names",
     )
     req.add_argument("model", help=".vard application model file")
+    add_command(
+        "docs",
+        help="print the path of each document of the installed Vard, such as the "
+        "language reference",
+    )
     given = sys.argv[1:] if argv is None else argv
     # argparse passes over one `--` before the command.
     words = given[1:] if given[:1] == ["--"] else given
@@ -207,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             return _check(args.contract, args.compare, args.json)
         if own == "requirements":
             return _requirements(args.model)
+        if own == "docs":
+            return _docs()
         if own == "snapshot":
             if args.sqlite is not None:
                 found = db_snapshot.sqlite_snapshot(args.model, args.map, args.sqlite)
@@ -437,6 +445,21 @@ def _requirements(model: str) -> int:
     except OSError as e:
         print(f"vard: cannot read {model}: {e.strerror}", file=sys.stderr)
         return 2
+    return 0
+
+
+def _docs() -> int:
+    """Exit 0 and print the path of each document, one a line; exit 2 when the
+    installation holds none."""
+    found = documents.documents()
+    if not found:
+        print(
+            f"vard: the installed package vard holds no documents; {grammar.REPAIR}",
+            file=sys.stderr,
+        )
+        return 2
+    for path in found:
+        print(path)
     return 0
 
 
