@@ -1,0 +1,644 @@
+============================================================
+Declaration with instructions and a nested block
+============================================================
+
+describe AdminUI as WebUI from "web_ui.vard"
+    > The admin app.
+    >
+
+entity Deal:
+    name: text(256), label "Name"
+    fee: decimal(15, 2)?
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (string
+      (string_content))
+    (block
+      (instruction)
+      (instruction)))
+  (line
+    (identifier)
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (colon)
+        (call
+          (identifier)
+          (integer))
+        (identifier)
+        (string
+          (string_content)))
+      (line
+        (identifier)
+        (colon)
+        (call
+          (identifier)
+          (integer)
+          (integer))))))
+
+============================================================
+Comments keep their block
+============================================================
+
+entity Deal:
+    a: int  # trailing
+    # inside the block
+# at the top level
+b: int
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (colon)
+        (identifier)
+        (comment))
+      (comment)))
+  (comment)
+  (line
+    (identifier)
+    (colon)
+    (identifier)))
+
+============================================================
+Quoted text spans lines and holds holes and escapes
+============================================================
+
+intro: "Deals (#{id}) are {{braces}} \"quoted\" and
+    continue here."
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (colon)
+    (string
+      (string_content)
+      (interpolation
+        (interpolation_content))
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence)
+      (string_content))))
+
+============================================================
+Continuation lines and nested requirements
+============================================================
+
+events: a, b,
+    c
+requires:
+    when x > 1:
+        exists values else review_needs_values
+    all f in fs:
+        some(e: field where e.writes == f)
+    else review_needs_editor
+let total = sum(c.amount for c in cs) ?? 0.5
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (colon)
+    (identifier)
+    (identifier)
+    (block
+      (line
+        (identifier))))
+  (line
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (identifier)
+        (integer)
+        (colon)
+        (block
+          (line
+            (identifier)
+            (identifier)
+            (identifier))))
+      (line
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier)
+        (colon)
+        (block
+          (line
+            (call
+              (identifier)
+              (identifier)
+              (colon)
+              (identifier)
+              (identifier)
+              (identifier)
+              (dot)
+              (identifier)
+              (identifier)))))
+      (line
+        (identifier))))
+  (line
+    (identifier)
+    (identifier)
+    (call
+      (identifier)
+      (identifier)
+      (dot)
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier))
+    (decimal)))
+
+============================================================
+Brackets span lines
+============================================================
+
+columns: [
+    name,
+    status
+]
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (colon)
+    (list
+      (identifier)
+      (identifier))))
+
+============================================================
+Holes nest braces and hold quoted text
+============================================================
+
+let title = "{count({1, 2})}"
+let note = "{if paid then \"{{done}} {count({1})}\" else \"no\"} left"
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (identifier)
+    (string
+      (interpolation
+        (interpolation_content))))
+  (line
+    (identifier)
+    (identifier)
+    (string
+      (interpolation
+        (interpolation_content))
+      (string_content))))
+
+============================================================
+A qualified element kind
+============================================================
+
+Kit.page Home:
+    title: "Home"
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (dot)
+    (identifier)
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (colon)
+        (string
+          (string_content))))))
+
+============================================================
+Quoted text holds any character
+============================================================
+
+title: "Straſſe 5K"
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (colon)
+    (string
+      (string_content))))
+
+============================================================
+A conditional, a refusal, and the lines that continue an if
+============================================================
+
+requires:
+    when x > 1:
+        exists values else review_needs_values
+    all f in fs:
+        some(e: field where e.writes == f)
+    else review_needs_editor
+    review = if a then b else c(x)  else review_required(pr)
+title: if creating then product.name else title_of(order)
+sends: if creating
+    then create_order(product.id)
+    else update_order(order.id)
+let p = if a
+    then b
+    else if c then d
+    else e
+scenario "x":
+    then after.customers == {grace}
+    refused customer_missing if before.customers == {grace}
+    reports dup if "a" becomes "b"
+x = draft.then + y.else  else bad
+label (if t == "e" then T.e else T.i)
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (identifier)
+        (integer)
+        (colon)
+        (block
+          (line
+            (identifier)
+            (identifier)
+            (identifier))))
+      (line
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier)
+        (colon)
+        (block
+          (line
+            (call
+              (identifier)
+              (identifier)
+              (colon)
+              (identifier)
+              (identifier)
+              (identifier)
+              (dot)
+              (identifier)
+              (identifier)))))
+      (line
+        (identifier))
+      (line
+        (identifier)
+        (conditional
+          (identifier)
+          (identifier)
+          (call
+            (identifier)
+            (identifier)))
+        (call
+          (identifier)
+          (identifier)))))
+  (line
+    (identifier)
+    (colon)
+    (conditional
+      (identifier)
+      (identifier)
+      (dot)
+      (identifier)
+      (call
+        (identifier)
+        (identifier))))
+  (line
+    (identifier)
+    (colon)
+    (conditional
+      (identifier)
+      (call
+        (identifier)
+        (identifier)
+        (dot)
+        (identifier))
+      (call
+        (identifier)
+        (identifier)
+        (dot)
+        (identifier))))
+  (line
+    (identifier)
+    (identifier)
+    (conditional
+      (identifier)
+      (identifier)
+      (conditional
+        (identifier)
+        (identifier)
+        (identifier))))
+  (line
+    (identifier)
+    (string
+      (string_content))
+    (colon)
+    (block
+      (line
+        (identifier)
+        (dot)
+        (identifier)
+        (braces
+          (identifier)))
+      (line
+        (identifier)
+        (identifier)
+        (identifier)
+        (dot)
+        (identifier)
+        (braces
+          (identifier)))
+      (line
+        (identifier)
+        (identifier)
+        (string
+          (string_content))
+        (identifier)
+        (string
+          (string_content)))))
+  (line
+    (identifier)
+    (identifier)
+    (dot)
+    (identifier)
+    (identifier)
+    (dot)
+    (identifier)
+    (identifier))
+  (line
+    (identifier)
+    (parenthesized
+      (conditional
+        (identifier)
+        (string
+          (string_content))
+        (identifier)
+        (dot)
+        (identifier)
+        (identifier)
+        (dot)
+        (identifier)))))
+
+============================================================
+An if without then does not take the lines after it
+============================================================
+
+codes:
+    denied blocked
+contract demo
+    actors: user
+    default deny: denied
+    events: check, other
+event check(n: int) by user:
+    requires:
+        n > 0 else denied
+scenario "one":
+    when check(n: 1) by user
+    then admitted
+    refused denied if n == 0
+scenario "two":
+    when check(n: 2) by user
+    then admitted
+event other(n: int) by user:
+    requires:
+        n > 0 else denied
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (identifier))))
+  (line
+    (identifier)
+    (identifier)
+    (block
+      (line
+        (identifier)
+        (colon)
+        (identifier))
+      (line
+        (identifier)
+        (identifier)
+        (colon)
+        (identifier))
+      (line
+        (identifier)
+        (colon)
+        (identifier)
+        (identifier))))
+  (line
+    (identifier)
+    (call
+      (identifier)
+      (identifier)
+      (colon)
+      (identifier))
+    (identifier)
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (colon)
+        (block
+          (line
+            (identifier)
+            (integer)
+            (identifier))))))
+  (line
+    (identifier)
+    (string
+      (string_content))
+    (colon)
+    (block
+      (line
+        (identifier)
+        (call
+          (identifier)
+          (identifier)
+          (colon)
+          (integer))
+        (identifier)
+        (identifier))
+      (line
+        (identifier))
+      (line
+        (identifier)
+        (identifier)
+        (identifier)
+        (integer))))
+  (line
+    (identifier)
+    (string
+      (string_content))
+    (colon)
+    (block
+      (line
+        (identifier)
+        (call
+          (identifier)
+          (identifier)
+          (colon)
+          (integer))
+        (identifier)
+        (identifier))
+      (line
+        (identifier))))
+  (line
+    (identifier)
+    (call
+      (identifier)
+      (identifier)
+      (colon)
+      (identifier))
+    (identifier)
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (colon)
+        (block
+          (line
+            (identifier)
+            (integer)
+            (identifier)))))))
+
+============================================================
+Comments between the lines of a continued if
+============================================================
+
+let a = if x
+    # before then
+    then 1
+    # before else
+    else 2
+let b = 3
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (identifier)
+    (conditional
+      (identifier)
+      (comment)
+      (integer)
+      (comment)
+      (integer)))
+  (line
+    (identifier)
+    (identifier)
+    (integer)))
+
+============================================================
+Lines with and or or inside a continued if
+============================================================
+
+let choose(a: bool, b: bool, n: int) = if a then b
+    and positive(n) else positive(n + 1)
+let c = if a
+    and b
+    then c
+    or d
+    else e
+requires:
+    x > 0
+        and y > 0  else bad
+
+---
+
+(source_file
+  (line
+    (identifier)
+    (call
+      (identifier)
+      (identifier)
+      (colon)
+      (identifier)
+      (identifier)
+      (colon)
+      (identifier)
+      (identifier)
+      (colon)
+      (identifier))
+    (conditional
+      (identifier)
+      (identifier)
+      (identifier)
+      (call
+        (identifier)
+        (identifier))
+      (call
+        (identifier)
+        (identifier)
+        (integer))))
+  (line
+    (identifier)
+    (identifier)
+    (conditional
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)))
+  (line
+    (identifier)
+    (colon)
+    (block
+      (line
+        (identifier)
+        (integer)
+        (block
+          (line
+            (identifier)
+            (identifier)
+            (integer)
+            (identifier)))))))

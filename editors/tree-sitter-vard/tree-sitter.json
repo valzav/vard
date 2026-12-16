@@ -1,0 +1,20 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "vard",
+      "camelcase": "Vard",
+      "scope": "source.vard",
+      "path": ".",
+      "file-types": ["vard"],
+      "highlights": "../zed/languages/vard/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "description": "A structural tree-sitter grammar for the Vard notation, for editors",
+    "links": {
+      "repository": "https://github.com/valzav/vard"
+    }
+  }
+}
