@@ -1,0 +1,42 @@
+describe Gateway
+    > A gateway that offers each event of a policy to an agent as a tool, and serves each term of
+    > the policy by a call of a tool of a service.
+
+codes:
+    not_permitted  blocked, label "Not permitted"
+
+describe ServiceCalls:
+    > How the gateway serves the terms of a policy. A description of a policy names its service
+    > once, and each host function and action of the description says which tool of that
+    > service serves it.
+
+    rule codes:
+        value_and_fields, label "A read gives both a value and fields"
+
+    element service for describe:
+        > The service of the description, by its name in the gateway's registry.
+        registry_name: text  main
+
+    element argument:
+        > One argument of a tool's call: the argument's name in the tool, and its value.
+        title: text
+        of: value  main
+
+    element place:
+        > Where one field of a struct stands in a tool's answer.
+        title: text
+        of: text  main
+
+    element read for host:
+        > The gateway calls the tool before a check that reads the host function.
+        tool: text
+        arguments: list[argument]?
+        value: text?
+        fields: list[place]?
+        requires:
+            not (exists value and nonempty fields)  else value_and_fields
+
+    element call for action:
+        > The gateway calls the tool after a check admits an event whose effects name the action.
+        tool: text
+        arguments: list[argument]?

@@ -1,0 +1,4 @@
+[project]
+notation = 1
+roots = ["specs/sites.vard", "specs/notes.vard"]
+files = ["specs/*.vard"]

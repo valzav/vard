@@ -1,0 +1,191 @@
+# A struct that a host function gives (docs/language-reference.md §4.13). host_struct.md
+# runs each read of it, and its mutation run deletes each rule.
+
+describe HostStruct
+
+codes:
+    not_permitted  blocked
+    no_report      blocked
+    has_report     blocked
+    still_open     blocked
+    low_grade      blocked
+    wrong_stage    blocked
+    bad_note       blocked
+    listed         blocked
+    no_number      blocked
+    no_stage       blocked
+    few_tags       blocked
+    few_marked     blocked
+    unmarked       blocked
+    none_marked    blocked
+    banned         blocked
+    no_numbers     blocked
+    closed         blocked
+    low_default    blocked
+    other_report   blocked
+    few_numbers    blocked
+    unlisted       blocked
+    far_point      blocked
+    no_flat_point  blocked
+    backwards      blocked
+    no_width       blocked
+    bad_span       blocked
+    negative       blocked
+    too_few        blocked
+    has_note       blocked
+    too_narrow     blocked
+    same_fields    blocked
+    untagged_fields blocked
+    bad_count      blocked
+
+contract reports
+    actors: user
+    default deny: not_permitted
+    events: presence, absence, fields, sets, others, nested, inputs, arguments
+
+enum Stage:
+    draft
+    review
+    final
+
+struct Report:
+    stage: Stage
+    open: bool
+    grade: int = 5
+    note: text?
+    tags: set[text]
+    numbers: set[int]
+    stages: set[Stage]
+
+describe Source:
+    host report(id: int): Report?
+    host summary(id: int): Report
+    host defaults: Report
+    host next_of(id: int): int
+    action log(id: int)
+
+let marked(tag: text) = tag in ["a", "b", "c"]
+
+event presence(id: int) by user:
+    requires:
+        exists report(id)  else no_report
+
+event absence(id: int) by user:
+    requires:
+        missing report(id)  else has_report
+
+event fields(id: int, tag: text, n: int, stage: Stage) by user:
+    let r = report(id)
+    requires:
+        exists r  else no_report
+        not r.open  else still_open
+        r.grade >= 3  else low_grade
+        r.stage in ["review", "final"]  else wrong_stage
+        when exists r.note:
+            r.note != "bad"  else bad_note
+        not (tag in r.tags)  else listed
+        n in r.numbers  else no_number
+        stage in r.stages  else no_stage
+
+event sets(id: int) by user:
+    let r = report(id)
+    let chosen = {t in r.tags where marked(t)}
+    requires:
+        exists r  else no_report
+        count(r.tags) >= 2  else few_tags
+        count(chosen) >= 2  else few_marked
+        "a" in chosen  else unmarked
+        some(t in r.tags where t == "b")  else none_marked
+        all t in r.tags:
+            t != "x"
+        else banned
+        r.numbers != {}  else no_numbers
+
+event others(id: int) by user:
+    requires:
+        summary(id).open  else closed
+        defaults.grade >= 1  else low_default
+        summary(next_of(id)).open  else other_report
+    effects:
+        log(id)
+
+# A struct whose fields hold a list, a struct, a set and a list of structs, a field group of another struct, and a field group of its own.
+struct Point:
+    x: int
+    y: int = 0
+    requires:
+        x >= 0  else negative
+
+struct Box:
+    group dims:
+        w: int
+        h: int
+
+struct Bundle:
+    xs: list[int]
+    at: Point
+    points: set[Point]
+    path: list[Point]
+    size: Box.dims
+    group span:
+        lo: int
+        hi: int
+
+describe Store:
+    host bundle(id: int): Bundle
+    action keep(b: Bundle)
+
+event nested(id: int, n: int) by user:
+    let b = bundle(id)
+    requires:
+        count(b.xs) >= 2  else few_numbers
+        n in b.xs  else unlisted
+        b.at.x < 10  else far_point
+        some(p in b.points where p.y == 0)  else no_flat_point
+        all p in b.path:
+            p.x <= p.y
+        else backwards
+        b.size.w > 0  else no_width
+        b.span.lo <= b.span.hi  else bad_span
+    effects:
+        keep(b)
+
+# A host function that gives an input that sets every field: its fields, a field group of its struct, and a refinement of the struct.
+struct Stocked:
+    count: int where value >= 0  else bad_count
+    note: text?
+    tags: set[text] = {}
+    group size:
+        w: int
+        h: int
+
+input StockedFields: Stocked[count, note, tags, size]
+
+describe Counts:
+    host counted(id: int): StockedFields
+
+event inputs(id: int, other: int) by user:
+    let f = counted(id)
+    requires:
+        f.count > 0  else too_few
+        missing f.note  else has_note
+        f.size.w > 1  else too_narrow
+        f != counted(other)  else same_fields
+        "a" in (f.tags ?? {})  else untagged_fields
+
+struct Spot:
+    x: int
+    y: int = 0
+    tags: set[text] = {}
+
+describe Shapes:
+    host near(p: Spot): bool
+    host total(xs: list[int]): int
+    host known(ts: set[text]): bool
+
+event arguments(p: Spot, xs: list[int], ts: set[text]) by user:
+    requires:
+        near(p)  else closed
+        near(p with (y: 1))  else listed
+        total(xs) == 3  else low_default
+        known(ts)  else other_report

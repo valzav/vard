@@ -1,0 +1,24 @@
+from "ui_kit.vard" import page, table, form, field, button, open
+
+describe NoteScreens as Notes from "notes.vard"
+    > The screens of one site. They read the notes of the site that the page's parameter
+    > names, and the client sends that site beside each event.
+
+input NoteInput: Note[note, body]
+
+page SitePage(site: text):
+    title: site
+    NotesTable
+
+table NotesTable:
+    rows: notes
+    columns: [note, body]
+    toolbar: button "Add note", on_click open AddNoteForm
+    row_buttons: button "Remove", sends remove_note(row.note)
+
+form AddNoteForm:
+    title: "Add note"
+    input: NoteInput
+    field note
+    field body
+    sends: add_note(draft.note, draft.body)

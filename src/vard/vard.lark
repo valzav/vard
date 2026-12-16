@@ -1,0 +1,486 @@
+// The Vard contract grammar (docs/language-reference.md).
+// The parser joins continuation lines before lexing: see parse.join_continuations.
+
+start: _NL? _item*
+model_start: _NL? _model_item*
+
+_item: contract
+     | codes
+     | one
+     | entity
+     | record
+     | contract_type
+     | events
+     | group
+     | checks
+     | judgments
+     | let_decl
+     | evidence_for
+     | event_block
+     | guard_block
+     | never
+     | report
+
+// Declarations
+
+// The contract header, in a contract and in an application model. `actors:` and
+// `default deny:` are the shared core. `missing citation:` belongs to a contract; `>`
+// lines, an actor's kind (`trainee is staff`), and `events:` belong to a model. Each
+// carrier reports the lines of the other. A header of only `>` lines parses too, so
+// that its carrier can report it.
+contract: "contract" NAME _NL _INDENT (header_notes _header_line* | _header_line+) _DEDENT
+header_notes: instruction+
+_header_line: actors | default_deny | missing_citation | contract_events
+actors: "actors" ":" actor_decl ("," actor_decl)* _NL
+actor_decl: NAME ("is" NAME)?
+default_deny: "default" "deny" ":" NAME inline_label? _NL
+missing_citation: "missing" "citation" ":" NAME inline_label? _NL
+contract_events: "events" ":" NAME ("," NAME)* _NL
+inline_label: "rule" STRING
+
+// A refusal code: its name, the parameters that its arguments fill, and its form. A code
+// without parameters takes no arguments. Contracts and application models share the
+// line. Only a model's code may carry a label and `>` lines, and a contract reports them.
+codes: "codes" ":" _NL _INDENT code_line+ _DEDENT
+code_line: NAME ("(" code_param ("," code_param)* ")")? NAME decl_label? _NL code_notes?
+code_param: NAME ":" type_expr
+code_notes: _INDENT instruction+ _DEDENT
+
+one: "one" NAME OPTIONAL? ":" _NL _INDENT _shape_body _DEDENT
+record: "record" NAME "by" NAME "about" NAME _NL
+      | "record" NAME "by" NAME "about" NAME ":" _NL _INDENT _shape_body _DEDENT
+// `type NAME: TYPE` names a type: a field type, or a union of kinds.
+contract_type: "type" NAME ":" (kind_union | _stored_type) _NL
+kind_union: NAME "|" NAME ("|" NAME)*
+
+events: "events" ":" _NL _INDENT (event_sig | event_group)+ _DEDENT
+event_group: "group" NAME ":" _NL _INDENT event_sig+ _DEDENT
+event_sig: NAME "(" NAME ")" operation? carries? _NL
+operation: "operation" STRING
+carries: "carries" carried ("," carried)*
+carried: NAME ":" type_expr
+
+group: "group" NAME ":" member_name ("," member_name)* _NL
+member_name: NAME
+
+checks: "checks" ":" _NL _INDENT check_line+ _DEDENT
+check_line: NAME "on" NAME _NL
+
+judgments: "judgments" ":" _NL _INDENT judgment_line+ _DEDENT
+judgment_line: NAME "by" NAME _NL
+
+// `let` names a value: one line, or a block of `NAME = expr` lines. At the top level
+// a name may take parameters; a name without them is read without parentheses. A
+// contract reads a parameter's type as a name, and reports a label and `>` lines.
+let_decl: "let" let_entry
+        | "let" ":" _NL _INDENT let_entry+ _DEDENT
+let_entry: NAME ("(" params ")")? decl_label? "=" expr _NL let_notes?
+let_notes: _INDENT (planned instruction* | instruction+) _DEDENT
+params: param ("," param)*
+param: NAME ":" type_expr
+
+// Blocks
+
+event_block: "event" NAME "(" NAME ")" "by" NAME ":" _NL body
+guard_block: "guard" "for" target ("," target)* ":" _NL body
+target: NAME ("(" NAME ")")?
+// Sections appear at most once each and in this order; scopes follow them.
+body: _INDENT label? _sections _DEDENT
+label: "rule" STRING _NL
+scope_body: _INDENT _sections _DEDENT
+_sections: evidence? lets? requires? outcomes? citations? ensures? (when+ otherwise?)?
+when: "when" expr ":" _NL scope_body
+otherwise: "otherwise" ":" _NL scope_body
+
+evidence_for: "evidence" "for" target ("," target)* ":" _NL _INDENT label? evidence_line+ _DEDENT
+
+never: "never" ":" _NL _INDENT label? member_name ("," member_name)* _NL _DEDENT
+
+report: "report" NAME ":" _NL _INDENT label? _report_line+ _DEDENT
+_report_line: report_sections | report_empty | report_status
+report_sections: "sections" ":" STRING ("," STRING)* _NL
+report_empty: "empty" "section" ":" STRING _NL
+report_status: "status" ":" STRING ("|" STRING)* _NL
+
+evidence: "evidence" ":" _NL _INDENT evidence_line+ _DEDENT
+evidence_line: NAME "=" expr ("else" code_ref)? _NL
+// Local names: several `let` lines or one `let:` block, never both.
+lets: let_line+ | let_block
+let_line: "let" NAME "=" expr _NL
+let_block: "let" ":" _NL _INDENT binding_line+ _DEDENT
+binding_line: NAME "=" expr _NL
+requires: "requires" ":" _NL _INDENT _constraint+ _DEDENT
+_constraint: require | require_all | require_when
+require: expr "else" code_ref _NL
+require_all: "all" NAME qrange where_clause? ":" _NL _INDENT predicate+ _DEDENT "else" code_ref _NL
+require_when: "when" expr ":" _NL _INDENT _constraint+ _DEDENT
+predicate: expr _NL
+outcomes: "outcomes" ":" _NL _INDENT (outcome_line+ outcome_otherwise? | outcome_otherwise) _DEDENT
+// Without `=>`, the line is a bare code: the transformer reads the expression as one.
+outcome_line: expr "=>" code_ref _NL          -> outcome_when
+            | expr _NL                         -> outcome_bare
+outcome_otherwise: "otherwise" "=>" code_ref _NL
+citations: "citations" ":" _NL _INDENT predicate+ _DEDENT
+ensures: "ensures" ":" _NL _INDENT predicate+ _DEDENT
+code_ref: NAME ("(" expr ("," expr)* ")")?
+
+// Application models: a `.vard` file read whole (docs/language-reference.md §4)
+
+_model_item: import_from
+           | contract
+           | model_codes
+           | type_alias
+           | enum
+           | entity
+           | struct
+           | state
+           | input_decl
+           | let_decl
+           | app_event
+           | describe
+           | file_header
+           | element
+           | described_action
+           | described_host
+           | reaction
+           | rule_codes
+           | requires
+           | ui_decl
+           | scenario
+           | file_given
+           | journey
+
+import_from: "from" STRING "import" _import_item ("," _import_item)* _NL
+_import_item: NAME | imported_rule
+imported_rule: "rule" STRING
+
+model_codes: "codes" ":" _NL _INDENT instruction* code_line+ _DEDENT
+
+// A text alias may bound its length, as a field does.
+type_alias: "type" NAME ":" _stored_type _NL (_INDENT (planned instruction* | instruction+) _DEDENT)?
+// A body of only `>` lines parses, under an enum, an enum value, and a struct, so that
+// the model can report it.
+enum: "enum" NAME ":" _NL _INDENT planned? (instruction+ enum_value* | enum_value+) _DEDENT
+// A value that is a name is written bare; any other value is quoted. A value that is a
+// name may carry fields, which a value of the enum has only when it is that value.
+enum_value: (NAME | planned_word | STRING) decl_label? _NL _instructions?
+          | (NAME | planned_word) decl_label? ":" _NL _INDENT (instruction+ field* | field+) _DEDENT -> enum_value_fields
+
+// `> ` lines are instructions for the coding agent, indented under the declaration
+// they belong to. Every declaration with a line of its own holds them, first in its
+// body; an import, a section, and a line inside a declaration hold none. The
+// contextual lexer reads `>` as one only where a line starts.
+instruction: INSTRUCTION _NL
+_instructions: _INDENT instruction+ _DEDENT
+
+// `planned "ITEM"` says that the implementation does not meet its declaration yet, and
+// names the roadmap item that will build it (docs/language-reference.md §10.6). It is
+// the first line under the first description of a file, a type, an enum, an entity, a
+// field of an entity, a struct, a state, an input, a `let`, an event, a declared
+// element, and a `rule "ID":` block. The text after the word tells the mark from a
+// field or an enum value named `planned`, which a colon or the end of the line follows.
+planned: "planned" STRING _NL
+planned_word: "planned"
+
+// An entity and a field, in a contract and in an application model. `entity NAME:`
+// with fields, a field's `NAME: TYPE`, and `live` are the shared core. A field's `identity`, default,
+// refinement, label, and `>` lines, and an entity's `>` lines and groups, belong to a
+// model; an entity without fields belongs to a contract. Each carrier reports the
+// parts of the other, and a contract reports them in `record` and `one` too.
+// A body of only `>` lines parses too, so that its carrier can report it.
+entity: "entity" NAME _NL
+      | "entity" NAME ":" _NL _INDENT planned? _shape_body _DEDENT
+_shape_body: shape_notes _entity_line* | _entity_line+
+shape_notes: instruction+
+_entity_line: field | group_in_place
+// The colon after `group` tells a field named `group` from `group NAME:`.
+field: (NAME | group_word | planned_word) ":" _stored_type IDENTITY? LIVE? field_default? field_where? decl_label? _NL field_notes?
+group_word: "group"
+field_notes: _INDENT (planned instruction* | instruction+) _DEDENT
+group_in_place: "group" NAME ":" _NL _INDENT (instruction+ field* | field+) _DEDENT
+// A struct's `requires:` lines read its fields by name, each with a code. `requires:`
+// follows a field, so a first field may be named `requires`.
+struct: "struct" NAME ":" _NL _INDENT planned? (instruction+ (_entity_line+ requires?)? | _entity_line+ requires?) _DEDENT
+// The text of a display label, after the main part of a declaration.
+decl_label: "," "label" STRING
+field_default: "=" expr
+field_where: "where" expr ("else" code_ref)?
+
+// A type, in a contract and in an application model. `text`, `int`, `bool`, a name,
+// `list[T]`, and `T?` are the shared core. `sha` and a domain `"a" | "b"` belong to a
+// contract; `text(N)`, `decimal(p, s)`, `date`, `timestamp`, `json`, `set[T]`, and a
+// qualified name belong to a model. Each carrier reports the parts of the other.
+?type_expr: plain_type
+          | STRING ("|" STRING)* OPTIONAL?               -> value_type
+// A type that does not start with a quoted text, which a slot type reads as a description.
+plain_type: type_name OPTIONAL?                          -> named_type
+          | "list" "[" type_expr "]" OPTIONAL?           -> list_of
+          | "set" "[" type_expr "]" OPTIONAL?            -> set_of
+          | "decimal" "(" INT "," INT ")" OPTIONAL?      -> decimal_type
+type_name: NAME ("." NAME)?
+// A field or an alias may bound a text's length, as `text(255)`. The bound stands
+// before `?`, as a decimal's digits do.
+_stored_type: type_expr | bounded_text
+bounded_text: type_name "(" INT ")" OPTIONAL?
+
+state: "state" NAME ":" type_expr _NL (_INDENT (planned instruction* _state_rules? | instruction+ _state_rules? | _state_rules) _DEDENT)?
+_state_rules: invariant transition* | transition+
+invariant: "invariant" ":" _NL _INDENT _cond_line+ _DEDENT
+// What every transition keeps: it reads the state before and the state after an event.
+// An event may break the lines of a section with a name, and says so with `breaks`.
+transition: "transition" NAME? ":" _NL _INDENT _cond_line+ _DEDENT
+// Conditions of an invariant, of `transition:`, or of `ensures:`; only an invariant may
+// name a code.
+_cond_line: cond | cond_all | cond_when
+cond: expr ("else" code_ref)? _NL
+cond_all: "all" NAME qrange where_clause? ":" _NL _INDENT _cond_line+ _DEDENT ("else" code_ref _NL)?
+cond_when: "when" expr ":" _NL _INDENT _cond_line+ _DEDENT
+
+input_decl: "input" NAME ":" PARTIAL? type_name projection? _NL (_INDENT (planned instruction* input_where* | instruction+ input_where* | input_where+) _DEDENT)?
+projection: "[" proj_item ("," proj_item)* "]"
+proj_item: MINUS? NAME
+input_where: "where" NAME ("," NAME)* ":" _NL _INDENT require+ _DEDENT
+
+app_event: "event" NAME "(" eparams? ")" "by" NAME ":" _NL _INDENT planned? label? breaks* instruction* returns? lets? requires? app_ensures? effects? _DEDENT
+// The section `transition NAME:` of a state whose lines the event may break.
+breaks: "breaks" NAME ("." NAME)+ _NL
+eparams: eparam ("," eparam)*
+eparam: NAME ":" type_expr field_where?
+// A response field with a value is computed; the host chooses one without a value.
+returns: "returns" ":" _NL _INDENT returned+ _DEDENT
+returned: NAME ":" type_expr ("=" expr)? _NL _instructions?
+app_ensures: "ensures" ":" _NL _INDENT _cond_line+ _DEDENT
+effects: "effects" ":" _NL _INDENT _effect_line+ _DEDENT
+_effect_line: effect_line | effect_all
+effect_line: expr ("when" expr)? _NL
+// One call of each effect for each item, as `all` is in `requires:` and `ensures:`.
+effect_all: "all" NAME qrange where_clause? ":" _NL _INDENT _effect_line+ _DEDENT
+
+// `describe NAME as PARENT from "FILE":` refines PARENT, the description of that name in
+// FILE: it takes PARENT's terms and adds its own.
+// Its `requires:` holds the description's rules, which range over the elements of the
+// whole model. It may hold only prose. A line of its block that starts with none of the
+// words of an entry is the description's element: what all its terms share.
+describe: "describe" NAME describe_parent? ":" _NL _INDENT (instruction+ _describe_entry* | _describe_entry+) _DEDENT
+// Without a colon, the first description of a file: its body is the rest of the file.
+file_header: "describe" NAME describe_parent? _NL (_INDENT (planned instruction* rule_block* | instruction+ rule_block* | rule_block+) _DEDENT)?
+describe_parent: "as" NAME "from" STRING
+_describe_entry: element | described_action | described_host | reaction | rule_codes | requires | rule_block | ui_line
+// A requirement in prose with an ID that a citation in another file can name. It binds
+// as `>` lines under its description bind.
+rule_block: "rule" STRING ":" _NL _INDENT planned? instruction+ _DEDENT
+// The codes that the rules of a description report, each with an optional message.
+// `codes:` holds refusal codes, each with its form; these have none.
+rule_codes: "rule" "codes" ":" _NL _INDENT instruction* rule_code_line+ _DEDENT
+rule_code_line: NAME decl_label? _NL _instructions?
+// `element NAME as BASE.NAME:` specializes an element of the base. `requires:` after
+// the slots holds the element's rules, which every element of its kind must satisfy.
+// `for describe`, `for host`, or `for action` after the name says that an element of
+// the kind stands under a description, or under an entry `host` or `action` of one.
+element: "element" NAME element_place? ":" _NL _INDENT instruction* (slot | exposes)+ requires? _DEDENT
+       | "element" NAME "as" NAME "." NAME ":" _NL _INDENT instruction* (slot | exposes)* requires? _DEDENT -> specialization
+// `subject` marks what a bare name inside the element reads a field of. `reference`
+// marks a slot that names an element shown elsewhere, such as the page a link opens;
+// an element that any other slot holds is inside the element that holds it. `variant`
+// marks a `bool` slot that chooses a form of its element.
+slot: NAME ":" slot_type MAIN? SUBJECT? REFERENCE? VARIANT? _NL _instructions?
+exposes: "exposes" NAME ":" slot_type SUBJECT? _NL _instructions?
+// `name[T]` declares a name for a value of type T; `item of SLOT` is one item of the
+// collection that slot SLOT of the same element holds.
+slot_type: plain_type ("or" plain_type)*
+         | PARTIAL plain_type                            -> partial_type
+         | STRING                                       -> described_type
+         | STRING ("|" STRING)+ OPTIONAL?               -> value_type
+         | "name" ("[" slot_type "]")?                  -> name_type
+         | "item" "of" NAME                             -> item_type
+!element_place: "for" ("describe" | "host" | "action")
+described_action: "action" NAME "(" slot_params? ")" _NL _served?
+// A host value without parameters takes no parentheses, as a `let` without them does.
+described_host: "host" NAME ("(" slot_params ")")? ":" type_expr _NL _served?
+// Under an entry: its `>` lines, then the element that says how the host serves it. The
+// element is written as a line inside an element is, and reads the entry's parameters.
+_served: _INDENT (instruction+ ui_line* | ui_line+) _DEDENT
+// A default reaction to the outcome of an element's event: one action, or a list of
+// them, which run in order.
+reaction: "on" "success" ":" _actions _NL _instructions?                    -> on_success
+        | "on" "refused" refused_code? ":" _actions _NL _instructions?      -> on_refused
+_actions: action_use | "[" action_use ("," action_use)* "]"
+refused_code: NAME ("(" NAME ("," NAME)* ")")?
+// An action with the value of its parameter written after its name.
+action_use: NAME expr?
+slot_params: slot_param ("," slot_param)*
+slot_param: NAME ":" slot_type
+
+// Interface elements (docs/language-reference.md §8). The grammar reads only the shape of
+// a line: its items, `when`, a colon, a tail, and a block. A name alone on a line is
+// never a slot: it places an element or gives an item of the main slot, and a flag slot
+// on a line of its own is written with its value, as `editable: true`. After a comma, a
+// flag's name alone sets it. Whether a name before a colon is a slot or an element kind
+// depends on the vocabulary, so the checker interprets it. The kind may be qualified by
+// a description's name, as in `AdminUI.form Name:`.
+ui_decl: type_name NAME ("(" params? ")")? STRING? ui_when? ":" _NL ui_top_block
+// The block of a declared element, which alone may open with the mark `planned`: a
+// first line there that starts with the word is the mark, and no line of the element.
+ui_top_block: _INDENT planned? (instruction+ _ui_entry* | _ui_entry+) _DEDENT
+// `>` lines come first. The transformer checks that local names come next.
+ui_block: _INDENT (instruction+ _ui_entry* | _ui_entry+) _DEDENT
+_ui_entry: ui_line | let_line | let_block | reaction | ui_reaction
+ui_line: ui_items ui_when? _NL                         -> ui_plain
+       | ui_items ui_when? ":" ui_tail _NL             -> ui_tailed
+       | ui_items ui_when? ":" _NL ui_block            -> ui_blocked
+ui_when: "when" expr
+ui_tail: ui_titems ui_when?
+ui_items: ui_item ("," ui_item)*
+ui_titems: ui_titem ("," ui_titem)*
+// An item is a value, as full as an expression, followed by words such as a label's
+// text or a field list's `fields of INPUT`.
+ui_item: expr ui_word*
+ui_titem: expr ui_word*
+        | kwarg
+!ui_word: postfix | "and" | "with"
+// An `on success` or `on refused` clause whose actions take a block.
+ui_reaction: "on" "refused" refused_code? ":" _NL ui_block   -> ui_on_refused
+           | "on" "success" ":" _NL ui_block                 -> ui_on_success
+
+// A scenario states one correct case, then one line for each deviation from it
+// (docs/language-reference.md §6). Each value it states is an ordinary expression.
+scenario: "scenario" STRING ":" _NL _INDENT instruction* (scenario_given* scenario_attempt (scenario_admitted | _scenario_result+) _scenario_deviation* | scenario_clean scenario_reports*) _DEDENT
+scenario_given: "given" expr _NL
+// A `given` line outside a scenario: every scenario of an event in the file states it.
+file_given: "given" expr _NL
+scenario_attempt: "when" NAME "(" (_arg ("," _arg)*)? ")" ("by" NAME)? _NL
+scenario_admitted: "then" "admitted" _NL
+_scenario_result: scenario_then | scenario_effects
+scenario_then: "then" expr _NL
+scenario_effects: "effects" ("none" | expr ("," expr)*) _NL
+_scenario_deviation: scenario_never | scenario_refused
+scenario_never: "never" expr _NL
+scenario_refused: "refused" NAME "if" expr _NL
+scenario_clean: "then" "no" "findings" _NL
+scenario_reports: "reports" NAME "if" STRING "becomes" STRING _NL
+
+// A journey states the order of one actor's steps through the product, with the steps
+// that no interface of the project serves (docs/language-reference.md §12). It names its
+// actor, and the declared element where that actor starts, if it names one. A step of
+// another actor ends with `by`. The parse reports a journey without a step.
+// A name of a step, of the start, or of a place may read qualified by a description, as
+// `UI.open`. A block `at` names the declared element where its steps happen. The parse
+// reports a block without a step, and a block in a block.
+// A journey may cite the story that it serves and the milestone of a map, in its first
+// lines. Vard reads neither a file of stories nor a map, so each is a text.
+// A journey may state values, and then the model runs it: `given` lines before the first
+// step state what it starts with, `as` names the response of a `does` step, a block under
+// a `does` step states with `given` what the host chooses for the response and checks
+// the step with `then`, a `sees` step checks a value with `==`, and a block under an
+// `elsewhere` step states with `given` the host values that the outside step changes.
+// The parse reports a `given` line after a step, a `given` line after a `then` line of
+// its block, a `then` line under `elsewhere`, and a block without a line.
+journey: "journey" STRING "by" NAME ("from" journey_name)? ":" _NL _INDENT journey_story? journey_milestone? instruction* (journey_given | _journey_step | journey_at)* _DEDENT
+journey_story: "story" STRING _NL
+journey_milestone: "milestone" STRING _NL
+journey_name: NAME ("." NAME)?
+journey_at: "at" journey_name ":" _NL (_INDENT (_journey_step | journey_at)* _DEDENT)?
+_journey_step: journey_does | journey_sees | journey_elsewhere
+journey_does: "does" journey_name ("(" (_arg ("," _arg)*)? ")")? journey_as? ("by" NAME)? (_NL | journey_block)
+journey_as: "as" NAME
+journey_sees: "sees" journey_name ("==" expr)? ("by" NAME)? _NL
+journey_elsewhere: "elsewhere" STRING ("by" NAME)? (_NL | journey_block)
+journey_block: ":" _NL (_INDENT (journey_given | journey_then)* _DEDENT)?
+journey_given: "given" expr _NL
+journey_then: "then" expr _NL
+
+// Expressions, lowest precedence first. Arithmetic, `??`, `with`, `if`, indexing,
+// sets, and the forms below `absent` belong to application models; the contract
+// checker rejects them.
+
+?expr: or_expr
+     | "if" expr "then" expr "else" expr    -> if_
+?or_expr: and_expr
+        | or_expr "or" and_expr             -> or_
+?and_expr: not_expr
+         | and_expr "and" not_expr          -> and_
+?not_expr: comparison
+         | "not" not_expr                   -> not_
+?comparison: with_expr
+           | with_expr COMPARE with_expr    -> compare
+           | with_expr "in" with_expr       -> member
+           | with_expr "not" "in" with_expr -> not_member
+           | with_expr "is" NAME            -> is_kind
+           | with_expr "is" "not" NAME      -> is_not_kind
+           | with_expr "after" with_expr    -> after
+           | with_expr "may" postfix        -> may
+           // An attempt is a call, so that the parser reads the call's parentheses
+           // as its arguments before it reads `admitted` or `contributes`.
+           | NAME "(" (_arg ("," _arg)*)? ")" "admitted"  -> admitted
+           | NAME "(" (_arg ("," _arg)*)? ")" "contributes" NAME  -> contributes
+// The items of a `with` stand in parentheses, one item as well as several, as the
+// arguments of a call do, so that nothing after them reads as one of them.
+?with_expr: coalesce
+          | coalesce "with" "(" _arg ("," _arg)* ")"  -> with_
+?coalesce: additive
+         | coalesce "??" additive           -> coalesce
+?additive: term
+         | additive "+" term                -> add
+         | additive MINUS term              -> sub
+?term: unary
+     | term STAR unary                      -> mul
+     | term "/" unary                       -> div
+?unary: postfix
+      | MINUS unary                         -> neg
+?postfix: atom
+        | postfix "." NAME                  -> field_access
+        | postfix OPTIONAL                  -> marked
+        | postfix "[" expr ("," expr)* "]"  -> index
+        | postfix "(" (_arg ("," _arg)*)? ")"   -> apply
+?atom: NAME                                 -> name
+     | STRING                               -> string
+     | INT                                  -> int
+     | DECIMAL                              -> decimal
+     | "true"                               -> true
+     | "false"                              -> false
+     | "[" (list_item ("," list_item)*)? "]"    -> list_lit
+     | "(" expr ")"                         -> paren
+     | "exists" postfix                     -> exists
+     | "missing" postfix                    -> missing
+     | NAME "(" (_arg ("," _arg)*)? ")"     -> call
+     | "latest" "(" NAME where_clause? ("," kwarg)* ")"     -> latest
+     | "some" "(" NAME qrange where_clause? ")"             -> some_
+     | "absent"                                             -> absent
+     | "nonempty" postfix                                   -> nonempty
+     | "{" (expr ("," expr)*)? "}"                          -> set_lit
+     | "{" NAME "in" expr "where" expr "}"                  -> set_filter
+     | "sum" "(" expr "for" NAME "in" expr ")"              -> sum_
+// A list item is a value. In an element's slot value it may be followed by words, as
+// in `order: [created_at desc]`; elsewhere the parser rejects them.
+?list_item: expr
+          | expr ui_word+                   -> worded
+          | kwarg
+qrange: "in" expr                           -> range_in
+      | ":" NAME                            -> range_kind
+where_clause: "where" expr
+_arg: expr | kwarg
+kwarg: NAME ":" expr
+
+LIVE: "live"
+IDENTITY: "identity"
+PARTIAL: "partial"
+MAIN: "main"
+SUBJECT: "subject"
+REFERENCE: "reference"
+VARIANT: "variant"
+OPTIONAL: "?"
+STAR: "*"
+MINUS: "-"
+COMPARE: "==" | "!=" | ">=" | "<=" | ">" | "<"
+NAME: /[A-Za-z_][A-Za-z0-9_]*/
+INSTRUCTION: />(?:[ \t][^\n]*)?/
+STRING: /"(?:[^"\\\n]|\\.)*"/
+INT: /[0-9]+/
+// Digits on both sides of the point; it outranks INT, which would take only the digits before it.
+DECIMAL.2: /[0-9]+\.[0-9]+/
+COMMENT: /#[^\n]*/
+_NL: (/\r?\n[\t ]*/ | COMMENT)+
+
+%ignore /[\t ]+/
+%ignore COMMENT
+%declare _INDENT _DEDENT

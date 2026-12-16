@@ -1,0 +1,16 @@
+describe NotesScenarios as Notes from "notes.vard"
+    > Scenarios for the rules in notes.vard. Each holds the notes of one site, and names no
+    > site.
+
+given notes == {Note(note: "n1", body: "First")}
+
+scenario "An editor removes a note":
+    when remove_note(note: "n1") by editor
+    then after.notes == {}
+    refused note_missing if before.notes == {}
+    refused not_permitted if missing actor
+
+scenario "An editor adds a note":
+    when add_note(note: "n2", body: "Second") by editor
+    then after.notes == {Note(note: "n1", body: "First"), Note(note: "n2", body: "Second")}
+    refused note_on_list if note == "n1"

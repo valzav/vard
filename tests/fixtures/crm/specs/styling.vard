@@ -1,0 +1,13 @@
+
+describe CrmStyling as Crm from "crm.vard"
+    > How the interface looks.
+
+    > The interface is clean, minimal, and professional.
+
+    > Use shadcn/ui components wherever appropriate.
+
+    > Use Tailwind CSS for layout and styling.
+
+    > The layout is responsive and suits desktop screens.
+
+    > Do not add a custom design system or elaborate animations.

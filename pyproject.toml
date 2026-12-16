@@ -1,0 +1,76 @@
+[project]
+name = "vard"
+version = "0.1.0"
+description = "Vard: a notation for formal rules that sit beside prose, with its checks and its evaluator"
+authors = [
+    { name = "Val", email = "valzav@users.noreply.github.com" }
+]
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+keywords = ["specification", "dsl", "contracts", "agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = [
+    # The parser table is built with this Lark and read with it (src/vard/grammar.py),
+    # so the build requirements below pin the same version.
+    "lark==1.3.1",
+    "psycopg[binary]>=3.2",
+]
+
+[project.urls]
+Repository = "https://github.com/valzav/vard"
+
+[project.scripts]
+vard = "vard.cli:main"
+
+# Hatchling builds the package, and its one build step writes the parser table (hatch_build.py), so the build requirements pin the Lark that reads it.
+[build-system]
+requires = ["hatchling>=1.27", "lark==1.3.1"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vard"]
+# The table is no tracked file: the build step writes it into the package.
+artifacts = ["src/vard/vard.table"]
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+
+# A source distribution holds the files that a build reads and nothing else of the
+# repository. Hatchling adds pyproject.toml, hatch_build.py, README.md, and LICENSE.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/vard"]
+
+# Rebuild the table whenever a source of it changes; the defaults watch only pyproject.toml.
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "hatch_build.py" }, { file = "src/vard/vard.lark" }, { file = "src/vard/grammar.py" }]
+
+# Vard's own plugins are packages of this repository, one folder each.
+[tool.uv.workspace]
+members = ["plugins/*"]
+
+[tool.uv.sources]
+vard-webui = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "vard-webui",
+    "pyright>=1.1.414",
+    "ruff>=0.17.3",
+    "tree-sitter>=0.26.1",
+]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+
+# The packages whose imports ruff sorts as this repository's own.
+[tool.ruff]
+src = ["src", "plugins/*/src"]

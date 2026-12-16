@@ -1,0 +1,143 @@
+{
+  "probe": [
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "closed", "125"]], "contribution": [["closed", "125"], ["disagrees", "200"]], "witness": [], "code_arg": [["125", "0", "false"], ["125", "1", "12"], ["125", "2", "Guide has 12 pages"]], "report_error": []},
+    {"outcome": [["blocked", "closed", "125"]], "contribution": [["c_fixed", "147"], ["closed", "125"]], "witness": [], "code_arg": [["125", "0", "false"], ["125", "1", "12"], ["125", "2", "Guide has 12 pages"]], "report_error": []},
+    {"outcome": [["blocked", "bad_message", "126"]], "contribution": [["bad_message", "126"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "not_forced", "127"]], "contribution": [["loud", "203"], ["not_forced", "127"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "not_forced", "127"]], "contribution": [["loud", "203"], ["not_forced", "127"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "labelled", "128"]], "contribution": [["labelled", "128"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "out_of_scope", "129"]], "contribution": [["loud", "203"], ["out_of_scope", "129"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "wrong_desk", "130"]], "contribution": [["loud", "203"], ["wrong_desk", "130"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "lax", "131"]], "contribution": [["lax", "131"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "disagrees", "200"]], "contribution": [["c_fixed", "147"], ["disagrees", "200"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "stale", "132"]], "contribution": [["loud", "203"], ["once", "134"], ["stale", "132"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "stale", "132"]], "contribution": [["loud", "203"], ["stale", "132"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "unprepared", "133"]], "contribution": [["early", "161"], ["loud", "203"], ["unprepared", "133"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "unprepared", "133"]], "contribution": [["loud", "203"], ["odd_round", "163"], ["unprepared", "133"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "low_level", "135"]], "contribution": [["loud", "203"], ["low_level", "135"]], "witness": [], "code_arg": [["135", "0", "3"], ["135", "1", "true"], ["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "bad_sizes", "136"]], "contribution": [["bad_sizes", "136"], ["loud", "203"]], "witness": [["136", "3"], ["136", "7"], ["136", "9"]], "code_arg": [["136", "0", "5"], ["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "bad_flags", "140"]], "contribution": [["bad_flags", "140"], ["loud", "203"]], "witness": [["140", "false"]], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "unclear", "143"]], "contribution": [["bug_open", "225"], ["loud", "203"], ["unclear", "143"]], "witness": [["143", "T2"]], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["wait", "unjudged", "165"]], "contribution": [["bug_open", "225"], ["loud", "203"], ["unjudged", "165"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "stale", "132"]], "contribution": [["loud", "203"], ["stale", "132"], ["unclear", "143"]], "witness": [["143", "T2"]], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "untidy", "160"]], "contribution": [["early", "161"], ["loud", "203"], ["untidy", "160"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["wait", "unjudged", "165"]], "contribution": [["loud", "203"], ["unjudged", "165"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["loud", "203"], ["uncited", "11"]], "witness": [["11", "G1"], ["11", "P1"], ["11", "V1"]], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["loud", "203"], ["uncited", "11"]], "witness": [["11", "P1"], ["11", "V1"]], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "no_grant", "112"]], "contribution": [["loud", "203"], ["no_grant", "112"]], "witness": [], "code_arg": [["112", "0", "publish"], ["112", "1", "agent"], ["112", "2", "true"], ["112", "3", "agent has none"], ["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "no_review", "121"]], "contribution": [["loud", "203"], ["no_review", "121"]], "witness": [], "code_arg": [["121", "0", "G1"], ["121", "1", "7"], ["121", "2", "level 7"], ["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["loud", "203"], ["no_grant", "112"], ["no_review", "121"], ["uncited", "11"]], "witness": [["11", "P1"]], "code_arg": [["112", "0", "publish"], ["112", "1", "agent"], ["112", "2", "true"], ["112", "3", "agent has none"], ["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "denied", "10"]], "contribution": [["denied", "10"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "bad_message", "126"]], "contribution": [["bad_message", "126"], ["other", "204"]], "witness": [], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "denied", "10"], ["blocked", "denied", "114"]], "contribution": [["denied", "10"], ["denied", "114"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["blocked", "denied", "10"]], "contribution": [["denied", "10"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["blocked", "denied", "10"]], "contribution": [["denied", "10"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["blocked", "no_grant", "112"]], "contribution": [["no_grant", "112"], ["other", "204"]], "witness": [], "code_arg": [["112", "0", "archive"], ["112", "1", "agent"], ["112", "2", "true"], ["112", "3", "agent has none"], ["204", "0", "5"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["other", "204"], ["uncited", "11"]], "witness": [["11", "G2"]], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["idle", "180"], ["other", "204"], ["uncited", "11"]], "witness": [["11", "G2"]], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["other", "204"], ["uncited", "11"]], "witness": [["11", "G2"], ["11", "U1"]], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["once", "186"], ["other", "204"], ["quiet", "192"], ["uncited", "11"]], "witness": [["11", "G2"], ["11", "U1"]], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["wait", "other", "204"]], "contribution": [["other", "204"]], "witness": [], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["blocked", "no_grant", "112"]], "contribution": [["bug_open", "225"], ["no_grant", "112"], ["plain", "181"]], "witness": [], "code_arg": [["112", "0", "archive"], ["112", "1", "agent"], ["112", "2", "true"], ["112", "3", "agent has none"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["c_any", "182"], ["uncited", "11"]], "witness": [["11", "G2"]], "code_arg": [], "report_error": []},
+    {"outcome": [["blocked", "disagrees", "200"]], "contribution": [["c_any", "182"], ["c_pages", "183"], ["disagrees", "200"]], "witness": [["183", "D1"]], "code_arg": [], "report_error": []},
+    {"outcome": [["question", "quiet", "211"]], "contribution": [["quiet", "211"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["blocked", "plain", "214"]], "contribution": [["plain", "214"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["blocked", "plain", "214"]], "contribution": [["plain", "214"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["blocked", "doc_comment", "219"]], "contribution": [["doc_comment", "219"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["question", "quiet", "211"]], "contribution": [["quiet", "211"]], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["c_agrees", "152"], ["c_among", "149"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "unprepared", "133"]], "contribution": [["c_agrees", "152"], ["c_among", "149"], ["c_list", "151"], ["c_select", "150"], ["early", "161"], ["loud", "203"], ["odd_round", "163"], ["unprepared", "133"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "unprepared", "133"]], "contribution": [["c_among", "149"], ["c_list", "151"], ["c_select", "150"], ["early", "161"], ["odd_round", "163"], ["other", "204"], ["unprepared", "133"]], "witness": [], "code_arg": [["204", "0", "9"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["c_agrees", "152"], ["c_among", "149"], ["c_notes", "153"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["c_agrees", "152"], ["c_among", "149"], ["c_notes", "153"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "unprepared", "133"]], "contribution": [["c_agrees", "152"], ["c_among", "149"], ["c_call", "155"], ["c_list", "151"], ["c_select", "150"], ["early", "161"], ["loud", "203"], ["unprepared", "133"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "low_level", "135"]], "contribution": [["c_agrees", "152"], ["c_among", "149"], ["c_call", "155"], ["loud", "203"], ["low_level", "135"]], "witness": [], "code_arg": [["135", "0", "0"], ["135", "1", "true"], ["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "closed", "125"]], "contribution": [["c_holds", "146"], ["closed", "125"], ["disagrees", "200"]], "witness": [], "code_arg": [["125", "0", "false"], ["125", "1", "12"], ["125", "2", "Guide has 12 pages"]], "report_error": []},
+    {"outcome": [["blocked", "disagrees", "200"]], "contribution": [["c_fixed", "147"], ["disagrees", "200"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["c_less", "148"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["c_tags", "156"], ["loud", "203"]], "witness": [["156", "pass"]], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "no_review", "121"]], "contribution": [["loud", "203"], ["no_review", "121"]], "witness": [], "code_arg": [["121", "0", "G1"], ["121", "1", "7"], ["121", "2", "level 7"], ["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "not_forced", "127"]], "contribution": [["held", "166"], ["loud", "203"], ["not_forced", "127"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["blocked", "bad_message", "126"]], "contribution": [["bad_message", "126"], ["c_empty", "154"], ["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["question", "loud", "203"]], "contribution": [["loud", "203"]], "witness": [], "code_arg": [["203", "0", "true"]], "report_error": []},
+    {"outcome": [["wait", "other", "204"]], "contribution": [["other", "204"]], "witness": [], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["blocked", "uncited", "11"]], "contribution": [["far", "195"], ["other", "204"], ["uncited", "11"]], "witness": [["11", "G2"], ["11", "U1"]], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [["wait", "other", "204"]], "contribution": [["far", "195"], ["other", "204"]], "witness": [], "code_arg": [["204", "0", "5"]], "report_error": []},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["heading missing", "227"], ["heading out of order", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["heading missing", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["heading out of order", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["heading missing", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["empty section must say None", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["not exactly one status line", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["not exactly one status line", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["status form is not done, blocked, or wait", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["code not declared for its form", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["code not declared for its form", "227"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["heading missing", "233"], ["heading out of order", "233"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["not exactly one status line", "233"]]},
+    {"outcome": [], "contribution": [], "witness": [], "code_arg": [], "report_error": [["code not declared for its form", "233"]]}
+  ],
+  "small": {
+    "shared evidence of the name of the subject": [
+      {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["blocked", "no_grant", "30"]], "contribution": [["no_grant", "30"]], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "a field of the name about": [
+      {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "a name of two declarations of evidence, bound in a guard for both": [
+      {"outcome": [["blocked", "failed", "44"]], "contribution": [["failed", "44"]], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["blocked", "no_grant", "32"]], "contribution": [["failed", "44"], ["no_grant", "32"]], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["blocked", "failed", "44"]], "contribution": [["failed", "44"]], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "a name of two declarations of evidence, the subject of a guard for both": [
+      {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "an outcome that never holds": [
+      {"outcome": [["blocked", "failed", "32"]], "contribution": [["failed", "32"]], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "a name of an optional reference that `is` narrows": [
+      {"outcome": [["blocked", "bad", "37"]], "contribution": [["bad", "37"]], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["blocked", "bad", "37"]], "contribution": [["bad", "37"]], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "a field that is read beside the `is` that narrows its name": [
+      {"outcome": [["blocked", "bad", "36"]], "contribution": [["bad", "36"]], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "the operation of an event that the contract does not declare": [
+      {"outcome": [["blocked", "denied", "4"]], "contribution": [["bad", "36"], ["denied", "4"]], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["blocked", "denied", "4"]], "contribution": [["denied", "4"]], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "a field that one event of a guard carries as optional": [
+      {"outcome": [["blocked", "denied", "4"]], "contribution": [["bad", "36"], ["denied", "4"]], "witness": [], "code_arg": [], "report_error": []},
+      {"outcome": [["blocked", "denied", "4"]], "contribution": [["denied", "4"]], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "a name that is bound from evidence": [
+      {"outcome": [["blocked", "note", "36"]], "contribution": [["note", "36"]], "witness": [], "code_arg": [["36", "0", "x"], ["36", "2", "true"]], "report_error": []},
+      {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []}
+    ],
+    "an `all` whose `where` never holds": [
+      {"outcome": [["admitted", "none", "none"]], "contribution": [], "witness": [], "code_arg": [], "report_error": []}
+    ]
+  }
+}

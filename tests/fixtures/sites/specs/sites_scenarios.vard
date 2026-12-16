@@ -1,0 +1,15 @@
+describe SitesScenarios as Sites from "sites.vard"
+    > Scenarios for the rules in sites.vard.
+
+given sites == {Site(site: "alpha", title: "Alpha")}
+
+scenario "An editor adds a site with a title":
+    when add_site(site: "beta", title: "Beta") by editor
+    then after.sites == {Site(site: "alpha", title: "Alpha"), Site(site: "beta", title: "Beta")}
+    refused site_on_list if site == "alpha"
+    refused site_unnamed if site == ""
+    refused not_permitted if missing actor
+
+scenario "An editor adds a site without a title":
+    when add_site(site: "beta", title: absent) by editor
+    then after.sites == {Site(site: "alpha", title: "Alpha"), Site(site: "beta", title: absent)}

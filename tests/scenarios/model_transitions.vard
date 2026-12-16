@@ -1,0 +1,199 @@
+# The constructs of the check of the state after an event that no other model of the repository runs. tests/test_model_evaluator.py has the evaluator check each of its cases.
+
+describe ModelTransitions
+
+codes:
+    denied  blocked
+    bad     blocked
+
+contract probe
+    actors: staff, guest
+    default deny: denied
+    events: lists, reads, builds, moves, slots, either, chooses, adopts, renames, tells, stamps, compares, takes, matches, holds, names, counts, falls, patches
+
+struct Wrap:
+    paths: list[text]
+
+entity Item:
+    id: int identity
+    n: int = 1
+    paths: list[text] = []
+    group meta:
+        notes: list[text] = []
+
+state items: set[Item]
+
+describe Server:
+    host slot(n: int): int
+    action notify(path: text)
+
+let same(xs: list[text]) = xs
+
+let fixed = ["k", "k"]
+
+event lists(id: int, w: Wrap) by staff:
+    let held = ["h", "h"]
+    effects:
+        all p in before.items[id].paths ?? []:
+            notify(p)
+        all p in w.paths:
+            notify(p)
+        all p in same(w.paths):
+            notify(p)
+        all p in fixed:
+            notify(p)
+        all p in held:
+            notify(p)
+
+event reads(id: int) by staff:
+    requires:
+        exists before.items[id]  else bad
+    effects:
+        all p in before.items[id].paths:
+            notify(p)
+
+event builds(id: int, flag: bool) by staff:
+    requires:
+        exists before.items[id]  else bad
+        exists before.items[2]  else bad
+    ensures:
+        after.items[id] == (if flag then before.items[id] else before.items[2]) with (id: id, n: 2)
+        after.items[5] == Item(id: 5, meta: before.items[id].meta)
+        when exists before.items[4]:
+            after.items[3] == before.items[4] with (id: 3, n: 3)
+
+event moves(id: int) by staff:
+    ensures:
+        when exists before.items[id]:
+            after.items[before.items[id].n] == Item(id: before.items[id].n)
+
+event slots(d: int, e: int) by staff:
+    requires:
+        exists before.items[1]  else bad
+    ensures:
+        after.items[slot(d)] == before.items[1] with (id: slot(d), n: 2)
+        missing after.items[slot(e)]
+
+event either(flag: bool) by staff:
+    requires:
+        exists before.items[1]  else bad
+    ensures:
+        after.items[6] == (if flag then Item(id: 6, meta: before.items[1].meta) else Item(id: 6))
+
+struct Row:
+    name: text
+
+event chooses() by staff:
+    returns:
+        rows: list[Row]
+        total: int
+    effects:
+        all r in rows:
+            notify(r.name)
+        all r in {x in rows where x.name != ""}:
+            notify(r.name)
+
+entity Child:
+    id: int identity
+    item: Item
+    spare: Item?
+
+state children: set[Child]
+
+entity Maker:
+    name: text identity
+    n: int
+
+state makers: set[Maker]
+
+entity Mark:
+    maker: Maker identity
+
+state marks: set[Mark]
+
+entity Seal:
+    code: text identity
+
+state seals: set[Seal]
+
+describe Desk:
+    host current: Seal
+    action tell(i: Item, all: set[Item])
+    action tally(n: int)
+
+let no_zero(xs: set[Item]) = {r in xs where r.n >= 0} == {r in xs where r.n > 0}
+
+event adopts() by staff:
+    requires:
+        exists before.children[2]  else bad
+    ensures:
+        after.items[7] == before.children[2].item
+
+event renames() by staff:
+    requires:
+        exists before.children[2]  else bad
+    ensures:
+        after.items[8] == (before.children[2].spare with (id: 8)) ?? Item(id: 8, n: 4)
+
+event tells(d: int) by staff:
+    effects:
+        all c in before.children:
+            tell(c.item, {x in before.items where 1 / d > 0})
+
+event stamps() by staff:
+    ensures:
+        after.makers["a"] == Maker(name: "a", n: 7)
+        after.marks == before.marks
+        all k in after.marks:
+            k.maker.n == 7
+    effects:
+        all k in after.marks:
+            tally(k.maker.n)
+
+event compares() by staff:
+    ensures:
+        no_zero(before.items)
+
+event takes() by staff:
+    ensures:
+        after.seals["s"] == current
+
+event matches(d: int) by staff:
+    returns:
+        matched: set[Item] = {r in before.items where 1 / d > 0}
+
+event holds() by staff:
+    returns:
+        got: Seal
+    ensures:
+        got == current
+
+event names() by staff:
+    requires:
+        exists before.items[1]  else bad
+        exists before.items[3]  else bad
+    effects:
+        tell(before.items[1], {before.items[1], before.items[3]})
+
+entity Tally:
+    id: int identity
+    n: int = count(tallies)
+
+state tallies: set[Tally]
+    invariant:
+        all i in tallies:
+            i.n == Tally(id: i.id).n
+
+event counts() by staff:
+    ensures:
+        after.tallies[1] == Tally(id: 1, n: 1)
+
+event falls(k: int) by staff:
+    ensures:
+        after.items[1] == ((before.items[99] with (meta: if 1 / k > 0 then Item.meta() else Item.meta())) ?? Item(id: 1))
+
+input Notes: partial Item[notes]
+
+event patches(p: Notes?, k: int) by staff:
+    ensures:
+        after.items[1] == ((Item(id: 1, meta: if 1 / k > 0 then Item.meta() else Item.meta()) with (p)) ?? Item(id: 1))

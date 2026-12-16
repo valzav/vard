@@ -1,0 +1,194 @@
+# A defining line that states one record adds it or replaces it (docs/language-reference.md §6).
+
+describe KeyedAdds
+
+codes:
+    not_permitted  blocked
+    held           blocked
+    absent         blocked
+
+contract keyed_adds
+    actors: user
+    default deny: not_permitted
+    events: reject, insert, renew, mirror, link, collect, move, anchor, anchor_one, import_lines
+
+entity Rejected:
+    key: text identity
+    reason: text
+
+entity NoteProject:
+    note: text identity
+    project: text identity
+
+entity Feed:
+    path: text identity
+
+entity Entry:
+    id: text identity
+    feed: text
+
+entity FactLine:
+    page: text identity
+    anchor: text identity
+    superseded: bool
+
+state rejected: set[Rejected]
+state note_projects: set[NoteProject]
+state feeds: set[Feed]
+state entries: set[Entry]
+state fact_lines: set[FactLine]
+
+describe Host:
+    host decision_feeds: set[Feed]
+    host page_lines(page: text): set[FactLine]
+
+let old_a = Rejected(key: "a", reason: "old")
+
+event reject(k: text, rejects: bool) by user:
+    ensures:
+        when rejects:
+            after.rejected[k] == Rejected(key: k, reason: "merge")
+
+event insert(k: text) by user:
+    requires:
+        missing before.rejected[k]  else held
+    ensures:
+        after.rejected[k] == Rejected(key: k, reason: "new")
+
+event renew(k: text) by user:
+    requires:
+        exists before.rejected[k]  else absent
+    ensures:
+        after.rejected[k] == Rejected(key: k, reason: "renewed")
+
+event mirror(k: text) by user:
+    ensures:
+        Rejected(key: k, reason: "mirrored") == after.rejected[k]
+
+event link(path: text, projects: list[text]) by user:
+    ensures:
+        all p in projects:
+            after.note_projects[path, p] == NoteProject(note: path, project: p)
+
+event collect() by user:
+    ensures:
+        all e in before.entries:
+            after.feeds[e.feed] == Feed(path: e.feed)
+        all d in decision_feeds:
+            after.feeds[d.path] == d
+
+event move(loser: text, winner: text) by user:
+    ensures:
+        all f in before.fact_lines where f.page == loser:
+            missing after.fact_lines[f.page, f.anchor]
+            after.fact_lines[winner, f.anchor] == FactLine(page: winner, anchor: f.anchor, superseded: f.superseded)
+
+event anchor(page: text) by user:
+    returns:
+        anchored: set[FactLine]
+    ensures:
+        all f in anchored:
+            f.page == page
+            after.fact_lines[f.page, f.anchor] == f
+
+event anchor_one(page: text) by user:
+    returns:
+        line: FactLine
+    ensures:
+        line.page == page
+        after.fact_lines[line.page, line.anchor] == line
+
+event import_lines(page: text) by user:
+    ensures:
+        all f in page_lines(page):
+            after.fact_lines[f.page, f.anchor] == f
+
+scenario "A line under a condition adds its record where the condition holds":
+    given rejected == {old_a}
+    when reject(k: "b", rejects: true) by user
+    then after.rejected == {old_a, Rejected(key: "b", reason: "merge")}
+    never after.rejected == {old_a}
+    never after.rejected == {old_a, Rejected(key: "b", reason: "merge"), Rejected(key: "c", reason: "merge")}
+    never after.rejected == {old_a, Rejected(key: "b", reason: "other")}
+
+scenario "A line under a condition that fails adds nothing":
+    given rejected == {old_a}
+    when reject(k: "b", rejects: false) by user
+    then after.rejected == {old_a}
+    never after.rejected == {old_a, Rejected(key: "b", reason: "merge")}
+
+scenario "A line replaces the record that the state holds under its key":
+    given rejected == {old_a}
+    when reject(k: "a", rejects: true) by user
+    then after.rejected == {Rejected(key: "a", reason: "merge")}
+    never after.rejected == {old_a}
+    never after.rejected == {}
+
+scenario "`missing before.s[k]` admits an add only":
+    given rejected == {}
+    when insert(k: "a") by user
+    then after.rejected == {Rejected(key: "a", reason: "new")}
+    never after.rejected == {}
+    refused held if rejected == {old_a}
+
+scenario "`exists before.s[k]` admits an update only":
+    given rejected == {old_a}
+    when renew(k: "a") by user
+    then after.rejected == {Rejected(key: "a", reason: "renewed")}
+    never after.rejected == {old_a}
+    refused absent if rejected == {}
+
+scenario "A line with the state on the right adds its record too":
+    given rejected == {}
+    when mirror(k: "a") by user
+    then after.rejected == {Rejected(key: "a", reason: "mirrored")}
+    never after.rejected == {}
+
+scenario "A line under `all` adds one record for each item of a list":
+    given note_projects == {NoteProject(note: "n", project: "x")}
+    when link(path: "n", projects: ["x", "y"]) by user
+    then after.note_projects == {NoteProject(note: "n", project: "x"), NoteProject(note: "n", project: "y")}
+    never after.note_projects == {NoteProject(note: "n", project: "x")}
+    never after.note_projects == {NoteProject(note: "n", project: "x"), NoteProject(note: "n", project: "y"), NoteProject(note: "m", project: "y")}
+
+scenario "Lines under `all` add one record for each item of a state and of a host value":
+    given entries == {Entry(id: "1", feed: "f1"), Entry(id: "2", feed: "f2")}
+    given feeds == {Feed(path: "f1")}
+    given decision_feeds == {Feed(path: "d1")}
+    when collect() by user
+    then after.feeds == {Feed(path: "f1"), Feed(path: "f2"), Feed(path: "d1")}
+    never after.feeds == {Feed(path: "f1"), Feed(path: "f2")}
+    never after.feeds == {Feed(path: "f1"), Feed(path: "d1")}
+    never after.feeds == {Feed(path: "f1"), Feed(path: "f2"), Feed(path: "d1"), Feed(path: "x")}
+
+scenario "A removal and an add under one `all` move the records":
+    given fact_lines == {FactLine(page: "l", anchor: "a", superseded: true), FactLine(page: "w", anchor: "b", superseded: false)}
+    when move(loser: "l", winner: "w") by user
+    then after.fact_lines == {FactLine(page: "w", anchor: "a", superseded: true), FactLine(page: "w", anchor: "b", superseded: false)}
+    never after.fact_lines == {FactLine(page: "l", anchor: "a", superseded: true), FactLine(page: "w", anchor: "a", superseded: true), FactLine(page: "w", anchor: "b", superseded: false)}
+    never after.fact_lines == {FactLine(page: "w", anchor: "a", superseded: false), FactLine(page: "w", anchor: "b", superseded: false)}
+    never after.fact_lines == {FactLine(page: "w", anchor: "b", superseded: false)}
+
+scenario "A response field holds whole records whose key has several fields":
+    given fact_lines == {FactLine(page: "q", anchor: "z", superseded: false)}
+    when anchor(page: "p") by user
+    then anchored == {FactLine(page: "p", anchor: "a", superseded: false)}
+    then after.fact_lines == {FactLine(page: "q", anchor: "z", superseded: false), FactLine(page: "p", anchor: "a", superseded: false)}
+    never after.fact_lines == {FactLine(page: "q", anchor: "z", superseded: false)}
+    never after.fact_lines == {FactLine(page: "q", anchor: "z", superseded: false), FactLine(page: "p", anchor: "a", superseded: true)}
+
+scenario "A response field holds one whole record whose key has several fields":
+    given fact_lines == {}
+    when anchor_one(page: "p") by user
+    then line == FactLine(page: "p", anchor: "a", superseded: true)
+    then after.fact_lines == {FactLine(page: "p", anchor: "a", superseded: true)}
+    never after.fact_lines == {}
+    never after.fact_lines == {FactLine(page: "p", anchor: "a", superseded: false)}
+
+scenario "A host value holds whole records whose key has several fields":
+    given fact_lines == {FactLine(page: "q", anchor: "z", superseded: false)}
+    given page_lines("p") == {FactLine(page: "p", anchor: "a", superseded: true)}
+    when import_lines(page: "p") by user
+    then after.fact_lines == {FactLine(page: "q", anchor: "z", superseded: false), FactLine(page: "p", anchor: "a", superseded: true)}
+    never after.fact_lines == {FactLine(page: "q", anchor: "z", superseded: false)}
+    never after.fact_lines == {FactLine(page: "q", anchor: "z", superseded: false), FactLine(page: "p", anchor: "a", superseded: false)}

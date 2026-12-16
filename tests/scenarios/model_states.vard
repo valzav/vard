@@ -1,0 +1,59 @@
+# The constructs of the check of a loaded state that no other model of the repository runs. tests/test_model_evaluator.py has the evaluator decide each of its cases.
+
+describe ModelStates
+
+codes:
+    low    blocked
+    worse  blocked
+    odd    blocked
+    late   blocked
+
+describe Source:
+    host ceiling: int
+
+entity Owner:
+    id: int identity where value > 0  else odd
+    n: int
+
+state owners: set[Owner]
+
+let roomy(k: int) = k < ceiling
+
+entity Item:
+    id: int identity
+    qty: int where 12 / value > 1  else low
+    price: decimal(6, 2)? where value >= 0
+    owner: Owner? where value.n > 0  else worse
+    tags: set[text] = {}
+
+state items: set[Item]
+    invariant:
+        count(items) < 4  else late
+        roomy(count(items))
+        all i in items where 6 / i.qty > 0:
+            i.qty < 10
+            when 8 / (i.qty - 1) > 1:
+                i.qty != 3  else odd
+            all j in items where j.id < i.id:
+                j.qty <= i.qty  else low
+        else worse
+        when exists items[1]:
+            all t in items[1].tags:
+                length(t) > 1
+
+entity Part:
+    sku: text identity
+    cost: decimal(6, 2)? where value >= 0
+
+state parts: set[Part]
+state spares: set[Part]
+
+entity Maker:
+    name: text identity
+
+state makers: set[Maker]
+
+entity Badge:
+    maker: Maker identity where exists value  else low
+
+state badges: set[Badge]

@@ -1,0 +1,119 @@
+# Events without a model step, and events like them that have one, one for each reason. tests/test_model_evaluator.py has the pass that gives the tree answer for each.
+
+describe ModelSteps
+
+codes:
+    denied  blocked
+    bad     blocked
+    counted(n: int)  blocked
+
+contract probe
+    actors: staff
+    default deny: denied
+    events: a_record, a_set, a_list, a_struct, a_value, in_record, in_key, above, above_all, in_whole, in_gone, admitted_after, no_line, unread_field, unread_argument, in_code, shared, never_above, beyond
+
+entity Item:
+    id: int identity
+    n: int = 1
+
+state items: set[Item]
+
+struct Pair:
+    n: int
+    k: int = 2
+
+event a_record() by staff:
+    returns:
+        got: Item = before.items[1]
+    requires:
+        exists before.items[1]  else bad
+
+event a_set() by staff:
+    returns:
+        found: set[Item] = {i in before.items where i.n > 0}
+
+event a_list(xs: list[Pair]) by staff:
+    returns:
+        pairs: list[Pair] = xs
+
+event a_struct() by staff:
+    returns:
+        pair: Pair = Pair(n: 1)
+
+event a_value() by staff:
+    returns:
+        total: int = count(after.items)
+
+event in_record() by staff:
+    requires:
+        exists before.items[1]  else bad
+    ensures:
+        after.items[1] == before.items[1] with (n: count(after.items))
+
+event in_key() by staff:
+    requires:
+        exists before.items[1]  else bad
+    ensures:
+        after.items[count(after.items)] == before.items[1] with (id: count(after.items))
+
+event above() by staff:
+    requires:
+        exists before.items[1]  else bad
+    ensures:
+        when count(after.items) > 0:
+            after.items[1] == before.items[1] with (n: 2)
+
+event above_all() by staff:
+    ensures:
+        all i in after.items:
+            after.items[i.id] == i with (n: 2)
+
+event in_whole() by staff:
+    ensures:
+        after.items == before.items + {Item(id: 9, n: count(after.items))}
+
+event in_gone() by staff:
+    ensures:
+        missing after.items[count(after.items)]
+
+event admitted_after() by staff:
+    requires:
+        count(after.items) > 0  else bad
+    ensures:
+        when exists before.items[1]:
+            after.items[1] == before.items[1] with (n: 2)
+
+event no_line() by staff:
+    requires:
+        count(after.items) > 0  else bad
+
+let first(k: int, j: int) = k
+
+event unread_field() by staff:
+    ensures:
+        after.items[1] == Item(id: 1, n: Pair(n: count(after.items)).k)
+
+event unread_argument() by staff:
+    ensures:
+        after.items[1] == Item(id: 1, n: first(1, count(after.items)))
+
+event in_code(ok: bool) by staff:
+    requires:
+        ok  else counted(count(after.items))
+    ensures:
+        after.items[1] == Item(id: 1)
+
+event shared() by staff:
+    ensures:
+        after.items == before.items
+        when count(after.items) > 0:
+            after.items == before.items
+
+event never_above() by staff:
+    ensures:
+        when some(i in after.items where false):
+            after.items[1] == Item(id: 1)
+
+event beyond() by staff:
+    returns:
+        out: int = 1000000000000000000000000000000000000000

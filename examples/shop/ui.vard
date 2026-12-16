@@ -1,0 +1,230 @@
+# The staff screens of products and orders.
+#
+# The interface terms (page, table, form, section, field slots, and the actions notify, open, and ask)
+# come from the AdminUI description in admin_ui.vard, which takes them from WebUI of the webui plugin and
+# specializes some for the staff app; each one is described there. This file adds the shop's screens
+# and the lines that tie them to the rules.
+
+from "admin_ui.vard" import page, tabs, tab, view, section, table, form, field, fields, button, picker, notify, open, ask
+
+describe ShopScreens as ShopActions from "actions.vard"
+    > The staff screens of products and orders, tied to the events they send.
+
+# The staff client, described for whoever implements it.
+describe StaffClient:
+    > The staff app in the browser: the lists it loads from the server for its pickers, and the values
+    > it computes as the user types.
+
+    host client_today: date
+        > The current UTC date, from the browser's clock. The order dialog uses it as the default
+        > order date.
+
+    host supplier_names: list[text]
+        > The supplier names the New product picker offers.
+
+    host offers_of(supplier: text): list[Offer]
+        > The offers of one supplier, which the offer picker offers.
+
+    host customer_names: list[text]
+        > The customer names the order dialog offers.
+
+    host other_amount(input: OrderInput, product: Product): Money?
+        > The order dialog's second amount, computed as the user types by gross_of and net_of in
+        > model.vard, with the product's tax mode and its current tax.
+
+# ── Product list ───────────────────────────────────────────────────────────
+
+page ProductsPage:
+    path: "/products"
+    title: "Products"
+    intro: "Products are added from a supplier's offer."
+    links: "add a product", to NewProductPage
+    ProductsTable
+
+table ProductsTable:
+    rows: products
+    columns:
+        name
+        status
+        price
+        stock, label stock_short "In stock"
+        created_at
+    search: name, placeholder "Search products…", max_length 200
+    filter: status, all "All statuses"
+    order: [created_at desc, id desc]
+    page_size: 20
+    no_value: "—"
+    on_row: open ProductPage(row.id)
+    empty: "No products found."
+    failed: "Failed to load products."
+
+# ── New product ────────────────────────────────────────────────────────────
+
+page NewProductPage:
+    path: "/products/new"
+    back: "Back to Products", to ProductsPage
+    title: "New product"
+    NewProductForm
+
+form NewProductForm:
+    let offer = OfferPicker.offer
+    input: ProductPatch
+    OfferPicker
+    field stock
+    field note
+    clear_when_empty: [stock, note]
+    submit: "Add product"
+    enabled: exists offer
+    sends: create_product(offer, draft, acknowledge_duplicate: false)
+    on refused duplicate_name(existing):
+        ask:
+            title: "A product with this name already exists"
+            text: "Product {offer.product_name} already exists as {existing.id}. Add another one?"
+            accept: "Add anyway"
+            on_accept: resend with (acknowledge_duplicate: true)
+    # new_id is a field of create_product's response: the host chooses it, and "on success" reads it.
+    on success: [notify "Product added", open ProductPage(new_id)]
+
+picker OfferPicker:
+    supplier, label "Supplier", options supplier_names, placeholder "Select supplier"
+    offer, label "Offer", options offers_of(supplier), placeholder "Select offer":
+        option_disabled: option.supplier_closed
+
+# ── Product detail ─────────────────────────────────────────────────────────
+
+page ProductPage(id: int):
+    let product = products[id]
+    path: "/products/{id}"
+    back: "Back to Products", to ProductsPage
+    failed: "Failed to load product."   # also when no product has this id
+    title: [product.name, product.status]
+    editable: true                      # any staff member may switch to edit mode
+    field product.featured, switch:
+        sends: update_product(product.id, ProductPatch(featured: value))
+    tabs:
+        query: "tab"
+        default: "overview"
+        tab overview "Overview": OverviewTab(product, editing)
+        tab terms "Terms": TermsTab(product)
+        tab orders "Orders": ProductOrdersTable(product, editing)
+
+view OverviewTab(product: Product, editing: bool):
+    of: product
+    section "Supplier": field supplier_name
+    section "Catalog" when not editing:
+        field categories
+        field stock
+        field note
+    section "Dates":
+        field launch_date
+        field retire_date
+    OverviewForm(product) when editing
+    section "Sales":
+        field order_count(product)
+        field gross_total(product)
+    section "Status":
+        field status, select:
+            sends: change_status(product.id, value) when value != product.status
+            confirm when retired(value):
+                title: "Retire this product?"
+                text: "Moving to {value} closes the product to new orders and reprices its orders.
+                    Continue?"
+            on success: notify "Status updated"
+    # "actor may delete_product" judges the actor alone, so the zone is hidden from trainees and shown
+    # to staff on every product; a product with orders is refused on the click, as the zone's text warns.
+    section "Danger Zone" when editing and actor may delete_product:
+        text: "Permanently delete this product. Products with orders cannot be deleted."
+        button "Delete product":
+            sends: delete_product(product.id)
+            confirm:
+                title: "Delete product?"
+                text: "\"{product.name}\" will be permanently deleted. This cannot be undone."
+                accept: "Delete"
+            on success: [notify "Product deleted", open ProductsPage]
+
+form OverviewForm(product: Product):
+    input: ProductPatch
+    values: product
+    section "Catalog":
+        field categories, checkboxes
+        field stock
+        field note
+    clear_when_empty: [stock, note]
+    submit: "Save"
+    enabled: nonempty changed(draft, product)
+    sends: update_product(product.id, changed(draft, product))
+
+form TermsTab(product: Product):
+    > After the terms are saved, when the saved product has a discount and is not featured yet, send
+    > update_product to mark it featured. The two events commit separately: a refusal of the second
+    > keeps the saved terms.
+    let t = product with (draft)        # the product as saving the draft would leave it
+    # The terms with the other tax mode, which update_terms refuses once the product has orders.
+    let switched = TermsInput(tax_mode: if product.tax_mode == "exclusive" then "inclusive" else "exclusive")
+    input: TermsInput
+    values: product
+    section "Tax":
+        field tax_mode:
+            disabled: update_terms(product.id, switched) contributes tax_mode_frozen
+            help: if update_terms(product.id, switched) contributes tax_mode_frozen
+                then tax_mode_frozen.message
+                else "Inclusive prices contain the tax; exclusive prices add it."
+        field tax_pct
+    section "Price":
+        field price
+        field discount_pct
+        field member_discount_pct
+        field sale_price_of(t), read_only
+    clear_when_empty: decimal fields of TermsInput
+    submit: "Save"
+    sends: update_terms(product.id, draft)
+    on success: notify "Terms updated"
+
+# ── Orders of a product ────────────────────────────────────────────────────
+
+table ProductOrdersTable(product: Product, editing: bool) when editing or order_count(product) > 0:
+    rows: orders_of(product)
+    columns:
+        customer_name
+        amount
+        order_date, label order_date_short "Date"
+        gross_amount
+        net_amount
+        is_overridden, badge
+    order: order_date desc
+    empty: "No orders yet."
+    toolbar when editing:
+        button "Add order": open OrderForm(product, absent)
+    row_buttons when editing:
+        button "Edit order": open OrderForm(product, row)
+        button "Delete order":
+            sends: delete_order(row.id)
+            confirm:
+                title: "Delete order?"
+                text: "This permanently deletes the order. This cannot be undone."
+                accept: "Delete"
+            on success: notify "Order deleted"
+
+form OrderForm(product: Product, order: Order?):
+    let overrides = Overrides(draft)
+    input: [OrderInput, Overrides]
+    values: order
+    dialog: true
+    title: if creating then "Add order" else "Edit order"
+    field customer_type, fixed_on_edit
+    field customer_name, fixed_on_edit, options customer_names
+    # The product's tax mode decides which amount is entered; the labels reuse the tax mode's.
+    field amount, label (if product.tax_mode == "exclusive" then TaxMode.exclusive else TaxMode.inclusive)
+    field other_amount(OrderInput(draft), product), read_only,
+        label (if product.tax_mode == "exclusive" then TaxMode.inclusive else TaxMode.exclusive)
+    field order_date, initial client_today
+    field currency
+    field fx_rate, placeholder "1"
+    section "Overrides", collapsed:
+        fields Overrides, start_empty
+    # An empty rate keeps its default on create and its stored value on edit; an empty override inherits.
+    skip_when_empty: [fx_rate, every field of Overrides]
+    sends: if creating
+        then create_order(product.id, OrderInput(draft), overrides)
+        else update_order(order.id, OrderPatch(draft), if nonempty overrides then overrides else absent)
+    on success: notify (if creating then "Order created" else "Order updated")

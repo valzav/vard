@@ -1,0 +1,80 @@
+# A number beyond 32 bits that is given to an `int` field or parameter. The evaluator has an evaluation error at the line that gives it. tests/test_model_evaluator.py holds the cases.
+
+describe ModelInts
+
+codes:
+    denied  blocked
+    bad     blocked
+    counted(n: int)  blocked
+
+contract probe
+    actors: staff
+    default deny: denied
+    events: to_parameter, to_field, to_code, to_default, written, nested, chosen, keyed, halved, summed
+
+let above_max(n: int) = n > 2147483647
+
+entity Item:
+    id: int identity
+    n: int = 1
+
+entity Wide:
+    id: int identity
+    n: int = 2147483647 + 1
+
+state items: set[Item]
+state wides: set[Wide]
+
+event to_parameter(value: int) by staff:
+    requires:
+        not above_max(value + 1)  else bad
+
+event to_field(value: int) by staff:
+    requires:
+        exists before.items[1]  else bad
+    ensures:
+        after.items[1] == before.items[1] with (n: value + 1)
+
+event to_code(value: int) by staff:
+    requires:
+        value < 0  else counted(value * 2)
+
+event to_default(value: int) by staff:
+    requires:
+        not exists before.wides[value]  else bad
+    ensures:
+        after.wides == before.wides + {Wide(id: value)}
+
+event written() by staff:
+    requires:
+        not above_max(2147483648)  else bad
+
+# A number that a line computes is the key of a record where it is a whole number of 32 bits. A number that may have decimal places is no key.
+
+let uses(value: int) = exists items[value]
+
+let forwards(value: int) = uses(value)
+
+let choice(value: int, first: bool) = if first then value else 1
+
+let wide(k: decimal(8, 0)) = exists items[k]
+
+event nested(value: int) by staff:
+    requires:
+        forwards(value + 1)  else bad
+
+event chosen(value: int, first: bool) by staff:
+    requires:
+        choice(value + 1, first) > 0  else bad
+
+event keyed(value: int) by staff:
+    requires:
+        wide(value)  else bad
+
+event halved(value: int) by staff:
+    requires:
+        exists before.items[value / 2]  else bad
+
+event summed(value: int) by staff:
+    requires:
+        exists before.items[value + 2]  else bad

@@ -1,0 +1,215 @@
+# The empty set `{}` wherever a set value is allowed (docs/language-reference.md §5).
+
+describe EmptySet
+
+codes:
+    not_permitted  blocked
+    not_empty      blocked
+    has_tags       blocked
+    never_holds    blocked
+    always_holds   blocked
+
+contract empty_set
+    actors: staff
+    default deny: not_permitted
+    events: clear, seed_all, add_untagged, add_defaulted, keep, require_empty, require_filled, untagged, literal_membership, notify_none, written_conditions, take_input, guarded_tags, add_from_fields, tags_or_none
+
+entity Tagged:
+    id: text identity
+    kind: text
+    tags: set[text] = {}
+
+state items: set[Tagged]
+
+describe Host:
+    host seed: set[Tagged]
+    action notify(ids: set[Tagged])
+
+let ada = Tagged(id: "1", kind: "a")
+let tagged = Tagged(id: "2", kind: "b", tags: {"x"})
+
+event clear() by staff:
+    ensures:
+        after.items == {}
+
+event seed_all() by staff:
+    ensures:
+        after.items == seed
+
+event add_untagged(id: text) by staff:
+    ensures:
+        after.items == before.items + {Tagged(id: id, kind: "a", tags: {})}
+
+event add_defaulted(id: text) by staff:
+    ensures:
+        after.items == before.items + {Tagged(id: id, kind: "a")}
+
+event keep() by staff:
+    ensures:
+        after.items == before.items + {}
+
+event require_empty() by staff:
+    requires:
+        before.items == {}  else not_empty
+        count({}) == 0  else never_holds
+    ensures:
+        after.items == before.items
+
+event require_filled() by staff:
+    requires:
+        before.items != {}  else not_empty
+    ensures:
+        after.items == before.items
+
+event untagged(id: text) by staff:
+    requires:
+        exists before.items[id]  else not_empty
+        before.items[id].tags == {}  else has_tags
+    ensures:
+        after.items == before.items
+
+event literal_membership(x: int, k: text) by staff:
+    requires:
+        x not in {}  else always_holds
+        not (k in {})  else never_holds
+        not some(i in before.items where i.kind in {})  else never_holds
+    ensures:
+        after.items == before.items
+
+event notify_none() by staff:
+    ensures:
+        after.items == before.items
+    effects:
+        notify({})
+
+event written_conditions() by staff:
+    requires:
+        {i in before.items where i.kind == "z"} == {}  else not_empty
+        {} == {}  else never_holds
+        not ({} != {})  else never_holds
+    ensures:
+        seed != {}
+        after.items == before.items
+
+struct Labels:
+    tags: set[text] = {}
+
+event take_input(input: Labels) by staff:
+    requires:
+        not some(i in before.items where i.kind in input.tags)  else not_empty
+    ensures:
+        after.items == before.items
+
+event guarded_tags(id: text) by staff:
+    requires:
+        before.items[id].tags? == {}  else has_tags
+    ensures:
+        after.items == before.items
+
+event tags_or_none(id: text) by staff:
+    requires:
+        (before.items[id].tags ?? {}) == {}  else has_tags
+    ensures:
+        after.items == before.items
+
+input TaggedKind: Tagged[kind]
+
+event add_from_fields(id: text, fields: TaggedKind) by staff:
+    ensures:
+        after.items == before.items + {Tagged(fields, id: id)}
+
+scenario "A rule empties a state":
+    given items == {ada, tagged}
+    when clear() by staff
+    then after.items == {}
+    never after.items == {ada}
+
+scenario "The state was already empty":
+    given items == {}
+    when clear() by staff
+    then after.items == {}
+
+scenario "A host value holds no record":
+    given items == {ada}
+    given seed == {}
+    when seed_all() by staff
+    then after.items == {}
+    never after.items == {ada}
+
+scenario "A record's set field is written empty":
+    given items == {}
+    when add_untagged(id: "1") by staff
+    then after.items == {ada}
+    never after.items == {Tagged(id: "1", kind: "a", tags: {"x"})}
+
+scenario "A set field defaults to empty":
+    given items == {}
+    when add_defaulted(id: "1") by staff
+    then after.items == {ada}
+
+scenario "A sum with the empty set is the other set":
+    given items == {ada}
+    when keep() by staff
+    then after.items == {ada}
+    never after.items == {}
+
+scenario "A requirement compares with the empty set":
+    given items == {}
+    when require_empty() by staff
+    then after.items == {}
+    refused not_empty if items == {ada}
+
+scenario "Unequal to the empty set":
+    given items == {ada}
+    when require_filled() by staff
+    then after.items == {ada}
+    refused not_empty if items == {}
+
+scenario "A set field compares with the empty set":
+    given items == {ada, tagged}
+    when untagged(id: "1") by staff
+    then after.items == {ada, tagged}
+    refused has_tags if id == "2"
+
+scenario "No value is in the empty set":
+    given items == {ada}
+    when literal_membership(x: 1, k: "a") by staff
+    then after.items == {ada}
+
+scenario "An effect's set argument is empty":
+    given items == {}
+    when notify_none() by staff
+    then after.items == {}
+    effects notify({})
+
+scenario "Conditions compare written sets with the empty set":
+    given items == {ada}
+    given seed == {ada}
+    when written_conditions() by staff
+    then after.items == {ada}
+    refused not_empty if items == {Tagged(id: "9", kind: "z")}
+
+scenario "A default of a struct's set field is empty":
+    given items == {ada}
+    when take_input(input: Labels()) by staff
+    then after.items == {ada}
+    refused not_empty if input == Labels(tags: {"a"})
+
+scenario "A set field of a missing record is not empty":
+    given items == {ada, tagged}
+    when guarded_tags(id: "1") by staff
+    then after.items == {ada, tagged}
+    refused has_tags if id == "9"
+    refused has_tags if id == "2"
+
+scenario "`??` makes a missing set field empty":
+    given items == {ada, tagged}
+    when tags_or_none(id: "9") by staff
+    then after.items == {ada, tagged}
+    refused has_tags if id == "2"
+
+scenario "A set field that the input cannot write takes its default":
+    given items == {}
+    when add_from_fields(id: "1", fields: TaggedKind(ada)) by staff
+    then after.items == {ada}
+    never after.items == {tagged}

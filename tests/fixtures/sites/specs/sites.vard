@@ -1,0 +1,31 @@
+# The sites of a workspace: the model of a small project whose interface has a form that
+# sends fields of its draft, and a row that opens the page of a site, whose notes
+# notes.vard states. tests/test_step.py runs the scenarios of the two files beside this
+# one and compares the state after each attempt.
+
+describe Sites
+    > The sites of a workspace, which an editor adds.
+
+codes:
+    not_permitted  blocked, label "Not permitted"
+    site_on_list   blocked, label "The workspace already has this site"
+    site_unnamed   blocked, label "A site needs a name"
+
+entity Site:
+    site: text identity
+        > The site's name in the workspace, such as "alpha".
+    title: text?
+
+state sites: set[Site]
+
+contract sites
+    actors: editor
+    default deny: not_permitted
+    events: add_site
+
+event add_site(site: text, title: text?) by editor:
+    requires:
+        missing before.sites[site]  else site_on_list
+        site != ""  else site_unnamed
+    ensures:
+        after.sites[site] == Site(site: site, title: title)

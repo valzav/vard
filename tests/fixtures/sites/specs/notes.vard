@@ -1,0 +1,34 @@
+# The notes of one site: the model that the page of a site reads. The page's parameter
+# names the site, and no event of the notes takes it, as the client sends it beside each
+# event.
+
+describe Notes
+    > The notes of one site, which an editor writes.
+
+codes:
+    not_permitted  blocked, label "Not permitted"
+    note_on_list   blocked, label "The site already has this note"
+    note_missing   blocked, label "The site has no such note"
+
+entity Note:
+    note: text identity
+    body: text
+
+state notes: set[Note]
+
+contract notes
+    actors: editor
+    default deny: not_permitted
+    events: add_note, remove_note
+
+event add_note(note: text, body: text) by editor:
+    requires:
+        missing before.notes[note]  else note_on_list
+    ensures:
+        after.notes[note] == Note(note: note, body: body)
+
+event remove_note(note: text) by editor:
+    requires:
+        exists before.notes[note]  else note_missing
+    ensures:
+        missing after.notes[note]

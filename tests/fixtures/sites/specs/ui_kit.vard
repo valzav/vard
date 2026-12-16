@@ -1,0 +1,37 @@
+describe UiKit
+    > The interface terms that ui.vard uses.
+
+element page:
+    > A page of the application.
+    title: text
+    content: list[element]  main
+
+element table:
+    > Records in rows, with one column per field, and the row's buttons in its last column.
+    rows: collection  subject
+    columns: list[data_ref]  main
+    toolbar: list[element]?
+    row_buttons: list[button]?
+    exposes row: item of rows
+
+element field:
+    > One input of a form.
+    of: value  main
+
+element form:
+    > A dialog with a form. Its submit button sends its event. A required field that is empty
+    > stops the submit, and the form then sends nothing.
+    title: text
+    input: list[input]
+    sends: event
+    content: list[element]  main
+    exposes draft: partial input  subject
+
+element button:
+    > A button. Clicking it runs its action, or sends its event.
+    title: text
+    on_click: action?  main
+    sends: event?
+
+action open(target: page or form)
+    > Opens a page, or opens a dialog form over the current page.

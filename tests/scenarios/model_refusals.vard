@@ -1,0 +1,919 @@
+# Lines of an admission that Vard cannot run yet, and lines like them that it runs, one event for each. tests/test_model_evaluator.py has the pass that gives the tree of an admission refuse each event that Vard cannot run, at its line and with its message.
+
+describe ModelRefusals
+
+codes:
+    denied blocked
+    bad blocked
+    failed(n: int) blocked
+    cost(d: decimal(8, 2)) blocked
+
+contract probe
+    actors: staff
+    default deny: denied
+    events: patch_choice, patch_coalesce, with_patch_choice, with_on_input, always_absent, choice_sides_1, choice_sides_2, set_as_value_1, set_as_value_2, set_as_value_3, items_of_built, items_of_with_1, items_of_with_2, items_of_item, list_of_records, give_list, give_list_read, give_list_value, struct_to_field, struct_to_field_unread, required_no_value_1, required_no_value_2, named_args, nonempty_choice, in_host_value_1, in_host_value_2, in_host_value_3, in_host_value_4, in_other_state_1, in_other_state_2, in_host_twice, in_let_twice, eq_empty_sets, eq_input_struct, eq_list_field, in_list_computed_1, in_list_computed_2, after, literal_key, literal_key_let, literal_key_define_1, literal_key_define_2, literal_host_1, literal_host_2, literal_code, compare_literals, compare_struct_1, compare_struct_2, compare_struct_3, field_of_item, field_of_item_define, define_struct_ok_1, define_struct_ok_2, param_struct_set_1, made_of_value, order_bool, default_struct, default_list_1, default_list_2, dec_literal, int_literal_arith, if_literal, coalesce_literal, if_literal_decimal, sum_literal, field_literal, group_of_arg_1, group_of_arg_2, group_of_arg_3, required_list_1, required_list_2, required_list_3, required_list_4, required_list_5, required_list_6, required_list_7, required_group_1, required_group_2, required_group_3, required_group_4, defined_key_1, defined_key_2, defined_key_let, defined_key_nested_1, defined_key_nested_2, defined_pick_1, defined_pick_2, defined_pick_3, defined_has_1, defined_has_2, defined_has_3, defined_cnt_1, defined_cnt_2, defined_cnt_3, defined_cnt_4, defined_among_1, defined_among_2, defined_among_3, defined_among_4, defined_cmp_1, defined_cmp_2, defined_cmp_3, defined_lists, when_order, all_literal, all_across_1, all_across_2, all_across_3, sum_host_1, sum_host_2, code_let_1, code_let_2, code_let_3, code_let_4, records_eq_1, records_eq_2, records_eq_3, records_eq_4, owner_1, owner_2, owner_3, if_records_1, if_records_2, if_records_3, coalesce_struct_1, coalesce_struct_2, coalesce_struct_3, coalesce_struct_4, with_record_1, with_record_2, with_record_3, with_record_4, with_record_5, with_record_6, with_record_7, count_forms_1, count_forms_2, c_key_arith_1, c_key_arith_2, c_key_arith_3, c_condition_1, c_condition_2, c_count_4, c_deferred_1, c_deferred_2, c_deferred_3, c_host_let_1, c_host_let_2, c_host_let_3, c_host_let_4, c_missing_1, c_missing_2, c_missing_3, c_choice_column_1, c_choice_column_2, c_with_inner_1, c_with_inner_2, c_with_inner_3, c_with_inner_4, c_order_1, c_order_2, a_if_condition, a_inner_built, a_eq_entity, a_items_two_states_1, a_items_two_states_2, a_literal_let_1, a_literal_let_2, a_absent_both, a_set_required_1, a_set_required_2, a_set_compare_1, a_set_compare_2, a_coalesce_list_1, a_coalesce_list_2, r_param_false_1, r_param_false_2, r_param_false_3, r_param_false_4, r_let_unread, r_inner_given, r_list_built_1, r_list_built_2, r_list_built_3, r_default_missing, r_patch_item
+
+entity Item:
+    id: int identity
+    n: int = 1
+    owner: Item?
+    tags: set[text]
+    marks: list[int]
+    friends: list[Item]
+    group terms:
+        low: int?
+
+state items: set[Item]
+
+entity Tag:
+    id: int identity
+    n: int
+    labels: set[text]
+
+state tags: set[Tag]
+state more: set[Tag]
+
+struct Pair:
+    n: int
+    k: int = 2
+
+input PairPatch: partial Pair[n]
+
+input Whole: Pair[n, k]
+
+input ItemPatch: partial Item[n, marks, tags]
+
+struct Lot:
+    n: int = 1
+    xs: list[int] = []
+    ts: set[text] = {}
+
+struct Outer:
+    inner: Pair?
+    n: int = 1
+
+describe Source:
+    host seed: set[Item]
+    host seeds_of(n: int): set[Item]
+    host top: int
+    host rate(d: decimal(8, 2)): int
+    host lot: Lot
+    host one: Item
+    host pickeds: set[Tag]
+
+struct Deep:
+    inner: Pair = Pair(n: 1)
+
+struct Full:
+    xs: list[int] = [1]
+
+struct Money:
+    d: decimal(50, 2)
+
+struct Bare:
+    n: int = 1
+    m: int
+    xs: list[int]
+
+input BarePatch: partial Bare[m, xs]
+
+struct Wide:
+    n: int = 1
+    group terms:
+        low: int?
+
+struct Maybe:
+    d: decimal(8, 2)?
+    ref: Item?
+    tag: Item?
+
+struct Nest:
+    inner: Pair
+
+struct Sets:
+    n: int
+    tags: set[text]
+
+input SetsPatch: partial Sets[n, tags]
+
+input LotPatch: partial Lot[n, xs]
+
+struct Base:
+    d: decimal(8, 2)?
+
+struct Hollow:
+    d: decimal(8, 2)? = Base().d
+
+let positive(n: int) = n > 0
+
+let small(r: Pair) = r.n > 0
+
+let large = 2147483648
+
+let needs(r: Pair) = r.n > 0
+
+let key(k: int) = exists items[k]
+
+let outer(k: int) = key(k)
+
+let pick(a: Pair, b: Pair, f: bool) = if f then a else b
+
+let has(xs: list[int], x: int) = x in xs
+
+let cnt(s: set[Item]) = count(s)
+
+let among(i: Item, s: set[Item]) = i in s
+
+let cmp(a: Pair, b: Pair) = a == b
+
+let alike(a: list[int], b: list[int]) = a == b
+
+let at(k: int) = exists items[k]
+
+let wide(k: decimal(8, 0)) = exists items[k]
+
+let starts(v: text) = starts_with(v, "a")
+
+let made(k: int) = Pair(n: if exists items[k] then 1 else 2)
+
+let both(s: set[Item]) = some(i in s where i in s)
+
+let two(first: bool, xs: list[int]) = first and xs == xs
+
+let flagged(f: bool) = if f then true else false
+
+let giant = 170141183460469231731687303715884105728
+
+let roomy(d: decimal(50, 2)) = d > 0
+
+
+let chosen(f: bool, x: int) = if f then x else 1
+
+let perhaps(f: bool, x: int) = if f then x else absent
+
+event patch_choice(flag: bool, patch: PairPatch, patch2: PairPatch) by staff:
+    requires:
+        Pair(if flag then patch else patch2, k: 1).n > 0  else bad
+
+event patch_coalesce(patch: PairPatch?, patch2: PairPatch) by staff:
+    requires:
+        Pair(patch ?? patch2, k: 1).n > 0  else bad
+
+event with_patch_choice(flag: bool, patch: PairPatch, patch2: PairPatch) by staff:
+    requires:
+        (Pair(n: 1) with (if flag then patch else patch2)).n > 0  else bad
+
+event with_on_input(patch: PairPatch) by staff:
+    requires:
+        ((patch with (n: 1)).n ?? 1) > 0  else bad
+
+event always_absent(flag: bool) by staff:
+    requires:
+        ((if flag then absent else absent) ?? 1) > 0  else bad
+
+event choice_sides_1(flag: bool) by staff:
+    requires:
+        some(i in seed where (if flag then i else before.items[1]).n > 0) or missing before.items[1]  else bad
+
+event choice_sides_2(flag: bool) by staff:
+    requires:
+        some(i in seed where ((if flag then i else before.items[1]).n ?? 1) > 0)  else bad
+
+event set_as_value_1() by staff:
+    requires:
+        seed == seed  else bad
+
+event set_as_value_2() by staff:
+    requires:
+        seed != {}  else bad
+
+event set_as_value_3() by staff:
+    requires:
+        count(seed) > 0  else bad
+
+event items_of_built() by staff:
+    requires:
+        some(x in Lot(n: 1).xs)  else bad
+
+event items_of_with_1() by staff:
+    requires:
+        exists before.items[1] and some(x in (before.items[1] with (n: 2)).tags)  else bad
+
+event items_of_with_2() by staff:
+    requires:
+        exists before.items[1] and some(x in before.items[1].marks)  else bad
+
+event items_of_item(ls: list[Lot]) by staff:
+    requires:
+        some(l in ls where some(x in l.xs))  else bad
+
+event list_of_records() by staff:
+    requires:
+        exists before.items[1] and some(r in before.items[1].friends)  else bad
+
+event give_list(xs: list[int]) by staff:
+    requires:
+        exists Lot(xs: xs).n  else bad
+
+event give_list_read(xs: list[int]) by staff:
+    requires:
+        some(x in Lot(xs: xs).xs)  else bad
+
+event give_list_value(xs: list[int]) by staff:
+    requires:
+        exists Lot(xs: xs).xs  else bad
+
+event struct_to_field(p: Pair) by staff:
+    requires:
+        exists Outer(inner: p).inner  else bad
+
+event struct_to_field_unread(p: Pair) by staff:
+    requires:
+        Outer(inner: p).n > 0  else bad
+
+event required_no_value_1(patch: PairPatch) by staff:
+    requires:
+        Pair(patch).k > 0  else bad
+
+event required_no_value_2(patch: PairPatch) by staff:
+    requires:
+        Pair(patch).n > 0  else bad
+
+event named_args() by staff:
+    requires:
+        positive(n: 1)  else bad
+
+event nonempty_choice(flag: bool, patch: PairPatch, patch2: PairPatch) by staff:
+    requires:
+        nonempty (if flag then patch else patch2)  else bad
+
+event in_host_value_1() by staff:
+    requires:
+        one in before.items  else bad
+
+event in_host_value_2() by staff:
+    requires:
+        one in seed  else bad
+
+event in_host_value_3() by staff:
+    requires:
+        exists before.items[1] and one == before.items[1]  else bad
+
+event in_host_value_4() by staff:
+    requires:
+        one.n > 0  else bad
+
+event in_other_state_1(n: int) by staff:
+    requires:
+        exists before.more[n] and before.more[n] in before.tags  else bad
+
+event in_other_state_2(n: int) by staff:
+    requires:
+        exists before.more[n] and exists before.tags[n] and before.more[n] == before.tags[n]  else bad
+
+event in_host_twice() by staff:
+    requires:
+        some(i in seeds_of(1) where i in seeds_of(1))  else bad
+
+event in_let_twice() by staff:
+    let held = seeds_of(1)
+    requires:
+        some(i in held where i in held)  else bad
+
+event eq_empty_sets() by staff:
+    requires:
+        Lot(n: 1).ts == Lot(n: 2).ts  else bad
+
+event eq_input_struct(w: Whole, p: Pair) by staff:
+    requires:
+        Pair(w) == p  else bad
+
+event eq_list_field(a: Lot, b: Lot) by staff:
+    requires:
+        a == b  else bad
+
+event in_list_computed_1(n: int) by staff:
+    requires:
+        n in [1, 2]  else bad
+
+event in_list_computed_2(t: text) by staff:
+    requires:
+        t in ["a", t]  else bad
+
+event after() by staff:
+    requires:
+        exists after.items[1]  else bad
+
+event literal_key() by staff:
+    requires:
+        exists before.items[2147483648]  else bad
+
+event literal_key_let() by staff:
+    let big = 2147483648
+    requires:
+        exists before.items[big]  else bad
+
+event literal_key_define_1() by staff:
+    requires:
+        exists before.items[large]  else bad
+
+event literal_key_define_2() by staff:
+    requires:
+        at(2147483648)  else bad
+
+event literal_host_1() by staff:
+    requires:
+        seeds_of(2147483648) == {}  else bad
+
+event literal_host_2() by staff:
+    let big = 2147483648
+    requires:
+        count(seeds_of(big)) > 0  else bad
+
+event literal_code(n: int) by staff:
+    requires:
+        n > 0  else failed(2147483648)
+
+event compare_literals() by staff:
+    requires:
+        2147483648 > 2147483649  else bad
+
+event compare_struct_1(p: Pair, q: Pair) by staff:
+    requires:
+        p == q  else bad
+
+event compare_struct_2(p: Pair) by staff:
+    requires:
+        p != Pair(n: 1)  else bad
+
+event compare_struct_3(ps: list[Item]) by staff:
+    requires:
+        ps == ps  else bad
+
+event field_of_item(ps: list[Pair]) by staff:
+    requires:
+        some(r in ps where r.n > 0)  else bad
+
+event field_of_item_define(ps: list[Pair]) by staff:
+    requires:
+        some(r in ps where small(r))  else bad
+
+event define_struct_ok_1(p: Pair) by staff:
+    requires:
+        small(p)  else bad
+
+event define_struct_ok_2(patch: PairPatch) by staff:
+    requires:
+        small(Pair(patch, k: 1))  else bad
+
+
+
+event param_struct_set_1(l: Lot) by staff:
+    requires:
+        some(x in l.xs)  else bad
+
+event made_of_value(flag: bool, t: text) by staff:
+    requires:
+        contains(t, "a") == flag  else bad
+
+event order_bool(n: int, flag: bool) by staff:
+    requires:
+        flag == (n > 0)  else bad
+
+event default_struct() by staff:
+    requires:
+        exists Deep().inner  else bad
+
+event default_list_1() by staff:
+    requires:
+        some(x in Full().xs)  else bad
+
+event default_list_2() by staff:
+    requires:
+        exists Full().xs  else bad
+
+event dec_literal(d: decimal(8, 2)) by staff:
+    requires:
+        d < 170141183460469231731687303715884105728.5  else bad
+
+event int_literal_arith(n: int) by staff:
+    requires:
+        n + 170141183460469231731687303715884105728 > 0  else bad
+
+event if_literal(n: int, flag: bool) by staff:
+    requires:
+        (if flag then 2147483648 else n) > 0  else bad
+
+event coalesce_literal(n: int?) by staff:
+    requires:
+        (n ?? 2147483648) > 0  else bad
+
+event if_literal_decimal(flag: bool, d: decimal(8, 2)) by staff:
+    requires:
+        (if flag then 170141183460469231731687303715884105728 else d) > 0  else bad
+
+event sum_literal() by staff:
+    requires:
+        sum(170141183460469231731687303715884105728 for r in before.items) > 0  else bad
+
+event field_literal() by staff:
+    requires:
+        Money(d: 170141183460469231731687303715884105728).d > 0  else bad
+
+event group_of_arg_1(w: Wide) by staff:
+    requires:
+        exists w.terms.low  else bad
+
+event group_of_arg_2() by staff:
+    requires:
+        exists Wide.terms(low: 1).low  else bad
+
+event group_of_arg_3() by staff:
+    requires:
+        exists Wide(n: 2).terms.low  else bad
+
+event required_list_1() by staff:
+    requires:
+        exists Bare(n: 1).xs  else bad
+
+event required_list_2(b: BarePatch) by staff:
+    requires:
+        exists Bare(b).xs  else bad
+
+event required_list_3(b: BarePatch) by staff:
+    requires:
+        exists Bare(b, n: 1).n  else bad
+
+event required_list_4(b: BarePatch) by staff:
+    requires:
+        exists (Bare(n: 1) with (b)).xs  else bad
+
+event required_list_5(b: BarePatch) by staff:
+    requires:
+        exists (Bare(n: 1) with (b)).m  else bad
+
+event required_list_6(b: BarePatch) by staff:
+    requires:
+        Bare(b) == Bare(n: 1)  else bad
+
+event required_list_7(b: BarePatch, n: int) by staff:
+    requires:
+        exists (if n > 0 then Bare(b) else Bare(n: 1)).m  else bad
+
+event required_group_1() by staff:
+    requires:
+        exists Item.terms(low: 1).low  else bad
+
+event required_group_2() by staff:
+    requires:
+        exists before.items[1] and (before.items[1] with (terms: Item.terms(low: 1))).n > 0  else bad
+
+event required_group_3(pp: PairPatch) by staff:
+    requires:
+        needs(Pair(pp))  else bad
+
+event required_group_4(pp: PairPatch) by staff:
+    requires:
+        needs(Pair(pp, n: 1))  else bad
+
+event defined_key_1(n: int) by staff:
+    requires:
+        key(n)  else bad
+
+event defined_key_2() by staff:
+    requires:
+        key(2147483648)  else bad
+
+event defined_key_let() by staff:
+    let big = 2147483648
+    requires:
+        key(big)  else bad
+
+event defined_key_nested_1(n: int) by staff:
+    requires:
+        outer(n)  else bad
+
+event defined_key_nested_2() by staff:
+    requires:
+        outer(2147483648)  else bad
+
+event defined_pick_1(flag: bool, p: Pair, q: Pair) by staff:
+    requires:
+        pick(p, q, flag).n > 0  else bad
+
+event defined_pick_2(flag: bool, p: Pair, patch: PairPatch) by staff:
+    requires:
+        pick(p, Pair(patch, k: 1), flag).k > 0  else bad
+
+event defined_pick_3(flag: bool, p: Pair, patch: PairPatch) by staff:
+    requires:
+        pick(p, Pair(patch, k: 1), flag).n > 0  else bad
+
+event defined_has_1(n: int, xs: list[int]) by staff:
+    requires:
+        has(xs, n)  else bad
+
+event defined_has_2(n: int) by staff:
+    requires:
+        has([1, 2], n)  else bad
+
+event defined_has_3(n: int) by staff:
+    requires:
+        has(Lot(n: 1).xs, n)  else bad
+
+event defined_cnt_1() by staff:
+    requires:
+        cnt(seed) > 0  else bad
+
+event defined_cnt_2() by staff:
+    requires:
+        cnt(before.items) > 0  else bad
+
+event defined_cnt_3() by staff:
+    requires:
+        cnt(seeds_of(1)) > 0  else bad
+
+event defined_cnt_4() by staff:
+    requires:
+        cnt({i in seed where i.n > 0}) > 0  else bad
+
+event defined_among_1() by staff:
+    requires:
+        some(i in before.items where among(i, before.items))  else bad
+
+event defined_among_2() by staff:
+    requires:
+        some(i in seed where among(i, before.items))  else bad
+
+event defined_among_3() by staff:
+    requires:
+        some(i in seed where among(i, seed))  else bad
+
+event defined_among_4() by staff:
+    requires:
+        some(i in seeds_of(1) where among(i, seeds_of(1)))  else bad
+
+event defined_cmp_1(p: Pair, q: Pair) by staff:
+    requires:
+        cmp(p, q)  else bad
+
+event defined_cmp_2(p: Pair) by staff:
+    requires:
+        cmp(p, Pair(n: 1))  else bad
+
+event defined_cmp_3(q: Pair, patch: PairPatch) by staff:
+    requires:
+        cmp(Pair(patch), q)  else bad
+
+event defined_lists(xs: list[int], ys: list[int]) by staff:
+    requires:
+        alike(xs, ys)  else bad
+
+event when_order(flag: bool) by staff:
+    requires:
+        when flag:
+            exists Full().xs  else bad
+        exists before.items[2147483648]  else bad
+        some(x in Full().xs)  else bad
+
+event all_literal(xs: list[int]) by staff:
+    requires:
+        all x in xs:
+            x < 2147483648
+        else bad
+
+event all_across_1() by staff:
+    requires:
+        all i in seed:
+            i in before.items
+        else bad
+
+event all_across_2() by staff:
+    requires:
+        all i in seed:
+            i in seed
+        else bad
+
+event all_across_3() by staff:
+    requires:
+        all i in seeds_of(1) where i in seeds_of(1):
+            i.n > 0
+        else bad
+
+event sum_host_1() by staff:
+    requires:
+        sum(r.n for r in seed) > 0  else bad
+
+event sum_host_2() by staff:
+    requires:
+        sum(i.n for i in {j in seed where j in before.items}) > 0  else bad
+
+event code_let_1(n: int) by staff:
+    let big = 2147483648
+    requires:
+        n > 0  else failed(big)
+
+event code_let_2(n: int) by staff:
+    requires:
+        n > 0  else failed(large)
+
+event code_let_3(n: int) by staff:
+    requires:
+        n > 0  else failed(n)
+
+event code_let_4(n: int) by staff:
+    requires:
+        n > 0  else cost(n)
+
+event records_eq_1() by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and some(i in seed where i == before.items[1])  else bad
+
+event records_eq_2() by staff:
+    requires:
+        some(i in seed where some(j in seed where i == j))  else bad
+
+event records_eq_3() by staff:
+    requires:
+        some(i in seed where i == one)  else bad
+
+event records_eq_4() by staff:
+    requires:
+        some(i in seeds_of(1) where some(j in seeds_of(1) where i == j))  else bad
+
+event owner_1() by staff:
+    requires:
+        some(i in seed where exists i.owner and i.owner in before.items)  else bad
+
+event owner_2() by staff:
+    requires:
+        some(i in seed where exists i.owner and i.owner in seed)  else bad
+
+event owner_3() by staff:
+    requires:
+        some(i in before.items where exists i.owner and i.owner.n > 0)  else bad
+
+event if_records_1(flag: bool) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and (if flag then before.items[1] else before.items[2]).n > 0  else bad
+
+event if_records_2(flag: bool) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and (if flag then before.items[1] else before.items[2]) in before.items  else bad
+
+event if_records_3(flag: bool) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and (if flag then before.items[1] else before.items[2]) == before.items[1]  else bad
+
+event coalesce_struct_1(maybe: Pair?, p: Pair) by staff:
+    requires:
+        (maybe ?? p).n > 0  else bad
+
+event coalesce_struct_2(maybe: Pair?) by staff:
+    requires:
+        (maybe ?? Pair(n: 1)).n > 0  else bad
+
+event coalesce_struct_3(maybe: Pair?, p: Pair) by staff:
+    requires:
+        (maybe ?? p) == p  else bad
+
+event coalesce_struct_4(p: Pair, mp: PairPatch?) by staff:
+    requires:
+        (Pair(mp, k: 1) ?? p).n > 0  else bad
+
+event with_record_1(wp: ItemPatch) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and (before.items[1] with (wp)).n > 0  else bad
+
+event with_record_2(wp: ItemPatch) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and (before.items[1] with (wp)) == before.items[2]  else bad
+
+event with_record_3() by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and (before.items[1] with (n: 2)) in before.items  else bad
+
+event with_record_4(wp: ItemPatch) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and some(x in (before.items[1] with (wp)).marks)  else bad
+
+event with_record_5(wp: ItemPatch) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and exists (before.items[1] with (wp)).marks  else bad
+
+event with_record_6(wp: ItemPatch) by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and exists (before.items[1] with (wp)).tags  else bad
+
+event with_record_7() by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and exists (before.items[1] with (n: 2)).tags  else bad
+
+event count_forms_1(xs: list[int]) by staff:
+    requires:
+        count(xs) > 0  else bad
+
+event count_forms_2(ps: list[Pair]) by staff:
+    requires:
+        count(ps) > 0  else bad
+
+
+event c_key_arith_1(n: int) by staff:
+    requires:
+        exists before.items[n / 2]  else bad
+
+event c_key_arith_2() by staff:
+    requires:
+        wide(2)  else bad
+
+event c_key_arith_3(d: decimal(8, 2)) by staff:
+    requires:
+        exists before.items[d]  else bad
+
+event c_condition_1(t: text) by staff:
+    requires:
+        starts(t)  else bad
+
+event c_condition_2(flag: bool, t: text) by staff:
+    requires:
+        starts(t) == flag  else bad
+
+event c_count_4(xs: list[int]) by staff:
+    let lx = xs
+    requires:
+        some(x in lx)  else bad
+
+event c_deferred_1() by staff:
+    requires:
+        made(2147483648).n > 0  else bad
+
+event c_deferred_2() by staff:
+    requires:
+        made(2147483648).k > 0  else bad
+
+event c_deferred_3(n: int) by staff:
+    requires:
+        made(n).n > 0  else bad
+
+event c_host_let_1() by staff:
+    let hs = seed
+    requires:
+        some(i in hs where i in seed)  else bad
+
+event c_host_let_2() by staff:
+    requires:
+        both(seeds_of(1))  else bad
+
+event c_host_let_3() by staff:
+    requires:
+        both(seed)  else bad
+
+event c_host_let_4() by staff:
+    let hs = seed
+    requires:
+        both(hs)  else bad
+
+event c_missing_1() by staff:
+    requires:
+        (Maybe().d ?? 2147483648) > 0  else bad
+
+event c_missing_2() by staff:
+    requires:
+        some(i in seed where (Maybe().ref ?? i) in seed)  else bad
+
+event c_missing_3(d: decimal(8, 2)) by staff:
+    requires:
+        (Maybe(d: d).d ?? 2147483648) > 0  else bad
+
+event c_choice_column_1(flag: bool) by staff:
+    requires:
+        some(i in before.tags where (if flag then i else i) == i)  else bad
+
+event c_choice_column_2() by staff:
+    requires:
+        Maybe() == Maybe()  else bad
+
+event c_with_inner_1(a: Outer) by staff:
+    requires:
+        exists (a with (n: 1)).inner  else bad
+
+event c_with_inner_2(a: Outer) by staff:
+    requires:
+        exists a.inner  else bad
+
+event c_with_inner_3(a: Outer, b: Outer, flag: bool) by staff:
+    requires:
+        exists (if flag then a else b).inner  else bad
+
+event c_with_inner_4(a: Outer) by staff:
+    requires:
+        exists (a with (n: 1)).n  else bad
+
+event c_order_1(xs: list[int]) by staff:
+    requires:
+        two(exists before.items[2147483648], xs)  else bad
+
+event c_order_2(flag: bool, xs: list[int]) by staff:
+    requires:
+        two(flag, xs)  else bad
+
+event a_if_condition(flag: bool) by staff:
+    requires:
+        flagged(flag)  else bad
+
+event a_inner_built() by staff:
+    requires:
+        Nest(inner: Pair(n: 1)).inner.n > 0  else bad
+
+event a_eq_entity() by staff:
+    requires:
+        exists before.items[1] and exists before.items[2] and Maybe(tag: before.items[1]) == Maybe(tag: before.items[2])  else bad
+
+event a_items_two_states_1() by staff:
+    requires:
+        some(t in pickeds where "a" in t.labels)  else bad
+
+event a_items_two_states_2() by staff:
+    requires:
+        exists before.tags[1] and "a" in before.tags[1].labels  else bad
+
+event a_literal_let_1() by staff:
+    requires:
+        roomy(giant)  else bad
+
+event a_literal_let_2() by staff:
+    requires:
+        roomy(2)  else bad
+
+event a_absent_both() by staff:
+    requires:
+        exists (if exists before.items[2147483648] then absent else absent)  else bad
+
+event a_set_required_1(sp: SetsPatch) by staff:
+    requires:
+        exists Sets(sp).tags  else bad
+
+event a_set_required_2(sp: SetsPatch) by staff:
+    requires:
+        exists Sets(sp, tags: {}).tags  else bad
+
+event a_set_compare_1(l: Lot) by staff:
+    requires:
+        l.ts == Lot(n: 1).ts  else bad
+
+event a_set_compare_2() by staff:
+    requires:
+        exists before.items[1] and Lot(n: 1).ts == before.items[1].tags  else bad
+
+event a_coalesce_list_1(ml: Lot?) by staff:
+    requires:
+        exists (ml.xs ?? [])  else bad
+
+event a_coalesce_list_2(ml: Lot?) by staff:
+    requires:
+        exists (ml.ts ?? {})  else bad
+
+event r_param_false_1() by staff:
+    requires:
+        chosen(false, 2147483648) == 1  else bad
+
+event r_param_false_2() by staff:
+    requires:
+        chosen(false, top) == 1  else bad
+
+event r_param_false_3() by staff:
+    requires:
+        exists perhaps(false, 1)  else bad
+
+event r_param_false_4() by staff:
+    requires:
+        chosen(false and true, 2147483648) == 1  else bad
+
+event r_let_unread() by staff:
+    let tp = top
+    requires:
+        Pair(n: 1, k: tp).n == 1 and tp + rate(1.5) > 0  else bad
+
+event r_inner_given() by staff:
+    requires:
+        Outer(n: Nest(inner: Pair(n: 1)).inner.n).n > 0  else bad
+
+event r_list_built_1(lp: LotPatch) by staff:
+    requires:
+        Lot(lp, n: 1).xs == Lot(n: 2, xs: absent).xs  else bad
+
+event r_list_built_2(mlp: LotPatch?) by staff:
+    requires:
+        exists (Lot(mlp, n: 1).xs ?? [])  else bad
+
+event r_list_built_3(mlp: LotPatch?) by staff:
+    requires:
+        exists (Lot(mlp, n: 1, xs: [1, 2]).xs ?? [])  else bad
+
+event r_default_missing() by staff:
+    requires:
+        (Hollow().d ?? 2147483648) > 0  else bad
+
+event r_patch_item(ps: list[PairPatch]) by staff:
+    requires:
+        some(x in ps where nonempty x)  else bad

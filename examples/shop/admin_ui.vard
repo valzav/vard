@@ -1,0 +1,36 @@
+# The staff interface: AdminUI, the WebUI description of the webui plugin specialized for the staff app.
+# ui.vard uses its terms.
+
+describe AdminUI as WebUI from "webui/web_ui.vard"
+    > The shop's staff app. Build every element from the app's existing components, and follow the
+    > existing pages for layout, styles, icons, and loading states. The app has no translations: show a
+    > label's text, and for a label without text, its id's last segment with underscores as spaces and
+    > the first letter capitalized.
+
+# An element without a clause of its own for a refusal shows the refusal's message.
+on refused: notify refusal.message
+
+rule codes:
+    review_needs_values, label "A form that reviews changes needs the initial record in values"
+    review_needs_editor, label "A field that the form reviews has no editor in it"
+
+element page as WebUI.page:
+    > An editable page opens in view mode, and any staff member can switch it to edit mode. In view
+    > mode the page hides fields without a value, and its inputs and controls show their values
+    > read-only.
+    editable: bool
+    exposes editing: bool               # true in edit mode
+
+element form as WebUI.form:
+    > When review_changes is set, show the previous and proposed values of those fields before
+    > submitting the event. Submit only after confirmation. Cancellation keeps the draft and submits
+    > nothing.
+    review_changes: list[data_ref]?
+    # A form that reviews changes needs the record they change, and an editor for each field it
+    # reviews: a field inside it, at any depth, that writes the field.
+    requires:
+        when nonempty review_changes:
+            exists values else review_needs_values
+        all f in review_changes:
+            some(e: field where e.writes == f or (missing e.writes and e.of == f))
+        else review_needs_editor

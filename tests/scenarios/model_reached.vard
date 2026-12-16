@@ -1,0 +1,65 @@
+# Lines of the evaluator that no other model of the repository runs. tests/test_model_evaluator.py holds the cases.
+
+describe ModelReached
+
+codes:
+    denied  blocked
+    bad     blocked
+
+contract probe
+    actors: staff, trainee is staff
+    default deny: denied
+    events: cleared, lacks, ranged, told, rowed, whole, valued
+
+struct Row:
+    name: text
+    n: int where 10 / value > 1
+
+entity Item:
+    id: int identity
+    n: int = 1
+    tags: set[text] = {}
+    paths: list[text] = []
+
+state items: set[Item]
+
+describe Server:
+    action notify(path: text)
+
+input Patch: partial Item[n]
+
+event cleared(p: Patch?) by staff:
+    requires:
+        exists (Item(p, id: 1, tags: {}) ?? Item(id: 2, tags: {})).tags  else bad
+
+event lacks() by staff:
+    returns:
+        total: int? = if count(before.items) > 0 then 1 else absent
+
+event ranged(d: int) by staff:
+    effects:
+        all i in before.items where 1 / d > 0:
+            notify("x")
+
+event told(d: int) by staff:
+    effects:
+        notify("x") when 1 / d > 0
+
+event rowed() by staff:
+    returns:
+        rows: list[Row]
+
+input Whole: Item[n, paths]
+
+event whole(w: Whole) by staff:
+    ensures:
+        after.items[2] == Item(w, id: 2)
+
+let is_digits(s: text) = made_of(s, digits)
+
+event valued(a: bool, b: bool, c: bool, s: text) by staff:
+    ensures:
+        (not a) == b
+        (before.items == {}) == b
+        (actor is trainee) == c
+        is_digits(s)

@@ -1,0 +1,192 @@
+# The terms of a browser interface, in the WebUI description. A project writes its screens with them,
+# or specializes them for one app first, as examples/shop/admin_ui.vard does. Each description is the
+# instruction a coding agent follows to build its element.
+describe WebUI
+    > An interface in a web browser.
+
+rule codes:
+    both_empty_behaviors, label "A field is in both clear_when_empty and skip_when_empty"
+    duplicate_app, label "The model has two frames of an application"
+    duplicate_path, label "Two pages have the same path"
+
+# No two pages of the model share a path. A path compares as written, with each insertion
+# emptied: "/products/{id}" and "/products/{productId}" are one path.
+requires:
+    all p: page:
+        not some(q: page where q != p and q.path == p.path)
+    else duplicate_path
+
+# The model has one frame at most: every actor of the interface starts at its home.
+requires:
+    all a: app:
+        not some(b: app where b != a)
+    else duplicate_app
+
+element app:
+    > The frame of the application, around every page: its title and its menu, which every page
+    > shows. The application opens at the home page, where every actor of the interface starts.
+    title: text  main
+    home: page  reference               # the page opens; it is not inside the frame
+    menu: list[link]?
+
+element page:
+    > A routed screen, opened by its path. The path inserts the page's parameters, and opening a
+    > URL reads them back from it; a parameter that the path does not insert is read from the URL
+    > query.
+    path: text
+    back: link?
+    title: list[value]                  # an enum value shows as a badge
+    intro: text?
+    links: list[link]?                  # shown after the intro
+    failed: text?                       # shown when the page's data cannot be loaded
+    content: list[element]  main
+
+element link:
+    > A link to a page.
+    title: text  main
+    to: page  reference                 # the page opens; it is not inside the link
+
+element tabs:
+    > Tabs, each with one panel. The selected tab's name is kept in the URL query parameter that query
+    > names; without it, the default tab is selected.
+    query: text
+    default: text
+    items: list[tab]  main
+
+element tab:
+    > One tab. Its name is the query value, and its title is the label.
+    title: text
+    content: element  main
+
+element view:
+    > Elements shown together, such as the content of a tab.
+    of: value?  subject
+    content: list[element]  main
+
+element section:
+    > A titled group of elements. A collapsed section shows only its title until it is opened.
+    title: text?
+    text: text?
+    collapsed: bool
+    content: list[element]  main
+
+element table:
+    > Records in rows, with one column per field. An absent value shows the no_value text. With a
+    > page size, rows load one page at a time, with controls to move between pages.
+    rows: collection  subject
+    columns: list[field]  main
+    search: search?
+    filter: filter?
+    order: list[order]
+    page_size: int?
+    no_value: text?
+    on_row: action?                     # runs when a row is clicked
+    toolbar: list[element]?             # shown above the rows
+    row_buttons: list[button]?          # shown in each row
+    empty: text?                        # shown when there are no rows
+    failed: text?                       # shown when the rows cannot be loaded
+    exposes row: item of rows
+
+element search:
+    > A text box above a table. It keeps the rows whose field contains the typed text, ignoring case.
+    by: data_ref  main
+    placeholder: text?
+    max_length: int?
+
+element filter:
+    > A select above a table. It keeps the rows whose field equals the chosen value.
+    by: data_ref  main
+    all: text                           # the label of the choice that keeps every row
+
+element form:
+    > Inputs for one or more input records, and a submit button that sends the form's event. A form
+    > without values creates a record; a form with values edits one. The form keeps its draft until the
+    > event succeeds; a dialog form then closes. The draft is a patch of the form's inputs: it sets each
+    > field whose input the user filled or the form's values filled. An empty input sets its field to
+    > absent when clear_when_empty names the field, and leaves it out of the draft when skip_when_empty
+    > names it. A value that breaks a field's refinement stays in the draft, and the event refuses it
+    > with the field's code.
+    input: list[input]
+    values: value?                      # the record that fills the inputs when the form opens
+    title: text?
+    dialog: bool  variant
+    submit: text?                       # the submit button's label
+    enabled: condition?                 # the submit button is disabled otherwise
+    sends: event                        # one event, or several joined by then
+    clear_when_empty: list[data_ref]?
+    skip_when_empty: list[data_ref]?
+    content: list[element]  main
+    exposes draft: partial input  subject
+    exposes creating: bool              # true when the form has no values
+    requires:
+        all f in clear_when_empty:
+            f not in skip_when_empty
+        else both_empty_behaviors
+
+element field:
+    > One field: an input inside a form, a displayed value elsewhere, under its label.
+    of: value  main
+    label: label?
+    read_only: condition?
+    fixed_on_edit: bool                 # read-only when the form edits
+    start_empty: bool                   # not filled from the form's values
+    placeholder: text?
+    help: label?
+    initial: value?                     # the input's value in a form that creates
+    options: collection?                # the values a select offers
+    option_disabled: condition?         # reads option
+    checkboxes: bool  variant           # one checkbox per enum value
+    switch: bool  variant               # an on-off switch
+    select: bool  variant               # a select that changes the value at once
+    url: bool  variant                  # shown as a link
+    badge: bool  variant                # true shows the label as a badge; false shows nothing
+    decimals: int?
+    suffix: text?
+    writes: data_ref?                   # the field that a line naming a computed value writes
+    disabled: condition?
+    sends: event?                       # sent when a switch or select changes
+    confirm: confirm?                   # asked before sending
+    exposes value: "the field's value"
+    exposes option: item of options
+
+element fields:
+    > One field element per field of the input, in declaration order, each with the other slots.
+    input: input  main
+    start_empty: bool
+
+element button:
+    > A button. Clicking it runs its action, or sends its event after its confirmation, if it has one.
+    title: text
+    on_click: action?  main
+    sends: event?
+    confirm: confirm?
+
+element confirm:
+    > A confirmation dialog with a cancel button and an accept button.
+    title: text  main
+    text: text?
+    accept: text?                       # the accept button's label
+    on_accept: list[action]?            # when the confirmation follows a refusal
+
+element picker:
+    > Picks a value in steps. Each step line names the value that its step picks, and a later step may
+    > read an earlier one. Changing a step clears every step after it.
+    steps: list[step]  main
+
+element step:
+    > One step of a picker: a select that offers its options and names the option the user picks.
+    name: name[item of options]  main
+    label: label?
+    placeholder: text?
+    options: collection
+    option_disabled: condition?
+    exposes option: item of options
+
+action notify(message: label)
+    > Shows the message briefly.
+
+action open(target: page or form)
+    > Opens a page, or opens a dialog form over the current page.
+
+action ask(question: confirm)
+    > Shows the confirmation. Accepting runs its on_accept actions.

@@ -1,0 +1,227 @@
+# The constructs of an admission that no other model of the repository runs. tests/test_model_evaluator.py has the evaluator decide each of its cases.
+
+describe ModelEngines
+
+codes:
+    denied  blocked
+    bad     blocked
+    worse   blocked
+    odd     blocked
+    failed(keys: set[Tag])     blocked
+    short(d: decimal(30, 2))   blocked
+
+contract probe
+    actors: staff
+    default deny: denied
+    events: builds, patches, groups, misses, apart, held, texts, fits, refers, reports, gone, either, shelves, defined, cleared
+
+type Money: decimal(6, 2)
+
+struct Sized:
+    n: int = ceiling
+    k: int = 1
+    note: text?
+
+input SizedFields: Sized[k, note]
+input SizedPatch: partial SizedFields
+
+entity Item:
+    id: int identity
+    n: int = 1
+    note: text?
+    group terms:
+        low: int?
+        high: int?
+
+state items: set[Item]
+state others: set[Item]
+
+entity Tag:
+    id: int identity
+    name: text
+    weight: int?
+
+state tags: set[Tag]
+
+struct Priced:
+    amount: Money
+
+let positive(m: Money) = m > 0
+
+describe Source:
+    host ceiling: int
+    host plus(n: int): int
+    host chosen: Tag?
+    host tags_of(owner: text): set[Tag]
+
+event builds(a: int, b: int?) by staff:
+    let built = Sized(k: a)
+    let unread = Sized(k: plus(a))
+    requires:
+        built.n > 0  else bad
+        Sized(n: b, k: a).n > a  else bad
+        Sized(n: absent).n == a + 4  else worse
+        (Sized() with (k: plus(a))).k > a  else worse
+        Sized(k: a) != Sized(note: absent)  else odd
+        Sized(k: a) == Sized(k: b ?? a)  else odd
+
+event patches(fields: SizedFields, patch: SizedPatch, maybe: SizedPatch?) by staff:
+    requires:
+        Sized(fields).k > 0  else bad
+        Sized(patch, n: 2).k > 1  else bad
+        Sized(fields, patch).k > 2  else worse
+        ((Sized(n: 3) with (patch)).note ?? "none") != "x"  else worse
+        Sized(patch, n: 4) == Sized(fields, n: 4)  else odd
+        nonempty patch  else odd
+        missing maybe or Sized(maybe, n: 1).k >= 1  else odd
+
+event groups(id: int, low: int?) by staff:
+    requires:
+        exists before.items[id]  else bad
+        (before.items[id].terms.low ?? 0) >= 0  else bad
+        (Item.terms(low: low).low ?? -1) < 5  else worse
+        ((before.items[id] with (terms: Item.terms(low: low))).low ?? 9) > 1  else worse
+        before.items[id].terms == Item.terms(low: low)  else odd
+
+event misses(id: int?, n: int?, d: Money?, t: text?) by staff:
+    requires:
+        ((n + 1) ?? 0) >= 0  else bad
+        ((-n) ?? 1) > 0  else bad
+        (round(d, 1) ?? 1) > 0  else worse
+        (min(n, 3) ?? 3) >= 3  else worse
+        (before.items[id].n ?? 0) == 0  else odd
+        missing t or not (t in ["a", "b"])  else odd
+        missing t or not starts_with(t, "a")  else odd
+
+event apart(id: int) by staff:
+    requires:
+        exists before.items[id]  else bad
+        exists before.others[id]  else bad
+        before.items[id] == before.others[id]  else bad
+        not (before.items[id] != before.others[id])  else worse
+        exists before.tags[id]  else bad
+        chosen? == before.tags[id]  else odd
+
+event held(id: int) by staff:
+    requires:
+        count(tags_of("ada")) >= 1  else bad
+        exists before.tags[id] and some(r in tags_of("ada") where r == before.tags[id])  else worse
+
+event texts(t: text, u: text?) by staff:
+    requires:
+        length(t) >= 2  else bad
+        made_of(t, letters, digits, "-")  else worse
+        missing u or made_of(u, digits)  else odd
+
+event fits(d: decimal(8, 4), n: int) by staff:
+    requires:
+        positive(round(d, 2))  else bad
+        positive(round(d * n, 2))  else worse
+        Priced(amount: round(d / n, 2)).amount > 0  else odd
+        positive(round(d / n, 2))  else odd
+
+entity Link:
+    id: int identity
+    tag: Tag
+
+state links: set[Link]
+
+event refers(id: int) by staff:
+    requires:
+        exists before.links[id]  else bad
+        before.links[id].tag.name != "y"  else worse
+        exists before.links[id].tag and before.links[id].tag == chosen?  else odd
+
+struct Capped:
+    top: int where value < 100  else worse
+
+event reports(x: int, y: int, z: int, one: Capped, two: Capped, xs: list[int]) by staff:
+    requires:
+        exists before.tags[x]  else bad
+        exists before.tags[y]  else bad
+        x == y  else failed({before.tags[x], before.tags[y]})
+        z != 1  else failed({})
+        z != 0  else short(round(1 / z, 2))
+        all v in xs:
+            v > 0
+            v > 1
+        else odd
+
+entity Deci:
+    id: decimal(6, 2) identity
+    n: int
+    rate: decimal(6, 2)?
+
+state decis: set[Deci]
+
+struct Rated:
+    n: int = plus(2)
+    k: decimal(6, 2) = 1
+
+input RatedPatch: partial Rated[n, k]
+
+struct Loose:
+    n: int = 1
+    tags: set[text] = {}
+
+event gone(id: int, d: int, m: Money, flag: bool, p: RatedPatch, maybe: RatedPatch?, other: Rated?) by staff:
+    requires:
+        Rated(p).n > 0  else bad
+        exists before.decis[if flag then id else m]  else bad
+        ((before.decis[m] with (rate: round(1 / d, 2))).rate ?? 1) > 0  else worse
+        missing maybe or Rated(maybe, k: round(1 / d, 2)).k > 0  else worse
+        missing other or Rated(n: 1, k: round(1 / d, 2)) == other  else worse
+        exists Loose(tags: {}).tags and exists Loose().tags and d != 7  else odd
+        some(r in tags_of("ada") where r.name == "x")  else odd
+        exists chosen and some(r in tags_of("ada") where chosen? == r)  else odd
+
+let loose = Loose()
+
+let asks(s: Loose) = exists s.tags
+
+event either(d: int, flag: bool, maybe: RatedPatch?, other: Rated?, whole: Rated) by staff:
+    requires:
+        (Rated(maybe, k: round(1 / d, 2)) ?? whole).k > 0  else worse
+        missing other or (Rated(maybe, n: 1, k: round(1 / d, 2)) ?? other) == whole  else worse
+        exists (if flag then loose else (Loose(tags: {}) with (n: 2))).tags and asks(Loose()) and d != 7  else odd
+        (if {} != {} then ceiling else d) != 8  else odd
+
+struct Shelf:
+    n: int
+    group meta:
+        notes: list[text] = []
+
+input ShelfPatch: partial Shelf[notes]
+
+event shelves(n: int, patch: ShelfPatch) by staff:
+    requires:
+        exists Shelf(patch, n: 1, meta: Shelf.meta(notes: absent)).notes and n != 2  else odd
+        exists Shelf(patch, n: 1, meta: if plus(n) > 0 then Shelf.meta(notes: absent) else Shelf.meta(notes: absent)).notes  else bad
+
+struct Maybe:
+    d: decimal(8, 2)?
+    tag: Tag?
+
+let begins(v: text) = starts_with(v, "a")
+
+let found(k: decimal(8, 0)) = exists items[k]
+
+let twice(n: int) = n + n
+
+let keep(a: int, b: int) = a
+
+event defined(t: text, n: int, xs: list[int]) by staff:
+    let lx = xs
+    requires:
+        begins(t) and not begins("b")  else bad
+        found(2) or n != 4  else worse
+        (Maybe().d ?? n) != 5 and Maybe() == Maybe()  else odd
+        some(x in lx where twice(x) == n)  else odd
+        keep(n, round(1 / (n - n), 0)) != 6  else bad
+
+event cleared(n: int) by staff:
+    requires:
+        exists Shelf(n: 1, meta: (if 1 / n == 1 then Shelf.meta(notes: absent) else Shelf.meta(notes: absent)), notes: absent).notes and n != 2  else odd
+        exists (Shelf(n: 1, meta: (if 1 / n == 1 then Shelf.meta(notes: absent) else Shelf.meta(notes: absent))) with (n: 3)).notes  else bad
+        exists Shelf(n: 1, meta: (if 1 / n == 1 then Shelf.meta(notes: absent) else Shelf.meta(notes: absent))).meta.notes  else bad
+        exists Shelf(n: 1, meta: Shelf(n: 2, meta: (if 1 / n == 1 then Shelf.meta(notes: absent) else Shelf.meta(notes: absent))).meta).notes  else bad

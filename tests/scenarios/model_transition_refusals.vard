@@ -1,0 +1,170 @@
+# Lines of the check of the state after an event that Vard cannot run yet, and lines like them that it runs, one event for each. tests/test_model_evaluator.py has the pass that gives the tree refuse each of the first.
+
+describe ModelTransitionRefusals
+
+codes:
+    denied  blocked
+    bad     blocked
+
+contract probe
+    actors: staff
+    default deny: denied
+    events: whole_list, whole_set, two_states, two_states_given, no_set, second_whole, second_record, other_set, optional_branch, coalesced, compare_ids, fallback, first, key_order, no_key, list_line, branch_order, field_order
+
+entity Item:
+    id: int identity
+    n: int = 1
+    group meta:
+        peer: Item
+
+state items: set[Item]
+
+entity Note:
+    id: int identity
+    text: text
+
+state notes: set[Note]
+state spare: set[Note]
+
+struct Pair:
+    item: Item
+    n: int = 1
+
+input PairIn: Pair[item]
+
+input PairPatch: partial Pair[item]
+
+struct Row:
+    name: text
+
+describe Source:
+    host ok(i: Item): bool
+
+let wrap(i: Item) = Pair(item: i)
+
+event whole_list() by staff:
+    returns:
+        rows: list[Row]
+    ensures:
+        exists rows
+
+event whole_set() by staff:
+    returns:
+        found: set[Item]
+    ensures:
+        exists found
+
+event two_states() by staff:
+    ensures:
+        {x in before.notes where x.id > 0} == {x in before.spare where x.id > 0}
+
+event two_states_given() by staff:
+    returns:
+        found: set[Note] = {x in before.spare where x.id > 0}
+
+event no_set(flag: bool) by staff:
+    returns:
+        found: set[Item] = if flag then before.items else before.items
+
+event second_whole() by staff:
+    ensures:
+        when exists before.items[1]:
+            after.items[1] == before.items[1] with (n: 2)
+        after.items == before.items
+
+event second_record() by staff:
+    ensures:
+        after.items == before.items
+        when exists before.items[1]:
+            after.items[1] == before.items[1] with (n: 2)
+
+event other_set() by staff:
+    ensures:
+        after.notes == before.spare
+
+# The second part: a value that a field may lack, and an event with two constructs that the lowering refuses, which is refused for the first of them.
+
+entity Thing:
+    id: int identity
+    n: int
+
+state things: set[Thing]
+
+struct Maybe:
+    item: Thing?
+
+struct Fallback:
+    item: Thing? = things[1]
+
+struct Slot:
+    key: int?
+
+entity Combo:
+    a: int identity
+    xs: list[int]
+    b: int identity
+
+state combos: set[Combo]
+
+entity Bag:
+    id: int identity
+    tags: set[text]
+
+state bags: set[Bag]
+
+entity Box:
+    id: int identity
+    group meta:
+        peer: Thing?
+
+describe More:
+    host fine(x: Thing?): bool
+
+let hold(x: Thing?) = Maybe(item: x)
+
+event optional_branch(flag: bool) by staff:
+    ensures:
+        after.things == before.things
+        exists (if flag then Maybe(item: after.things[1]) else Maybe()).item
+
+event coalesced(flag: bool) by staff:
+    ensures:
+        after.things == before.things
+        exists ((if flag then Maybe(item: after.things[1]) else absent) ?? Maybe()).item
+
+event compare_ids(flag: bool) by staff:
+    ensures:
+        after.things == before.things
+        (if flag then Maybe(item: after.things[1]) else Maybe(item: before.things[1])) == Maybe()
+
+event fallback() by staff:
+    ensures:
+        after.things == before.things
+        exists Fallback(item: after.things[1]).item
+
+event first(n: set[int]) by staff:
+    returns:
+        result: set[text]
+
+event key_order() by staff:
+    ensures:
+        after.combos == before.combos + {Combo(a: 1)}
+
+event no_key() by staff:
+    let slot = Slot().key
+    ensures:
+        when exists slot:
+            after.things == before.things + {Thing(id: slot)}
+
+event list_line() by staff:
+    let row = Combo(a: 1, b: 1, xs: [1])
+    ensures:
+        after.combos == before.combos + {row}
+
+event branch_order(flag: bool) by staff:
+    ensures:
+        after.bags[1] == (if flag then Bag(id: 1) else Bag(id: 1, tags: {"x"}))
+
+event field_order(flag: bool) by staff:
+    ensures:
+        after.things[1] == (if flag then Thing(id: 1) else Thing(id: 1, n: if exists after.things[1] and after.things[1] in before.things then 1 else 0))

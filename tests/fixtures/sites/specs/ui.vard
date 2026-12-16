@@ -1,0 +1,24 @@
+from "ui_kit.vard" import page, table, form, field, button, open
+from "notes_ui.vard" import SitePage
+
+describe SiteScreens as Sites from "sites.vard"
+    > The screens of the workspace, tied to the events they send.
+
+input SiteInput: Site[site, title]
+
+page SitesPage:
+    title: "Sites"
+    SitesTable
+
+table SitesTable:
+    rows: sites
+    columns: [site, title]
+    toolbar: button "Add site", on_click open AddSiteForm
+    row_buttons: button "Open", on_click open SitePage(row.site)
+
+form AddSiteForm:
+    title: "Add site"
+    input: SiteInput
+    field site
+    field title
+    sends: add_site(draft.site, draft.title)

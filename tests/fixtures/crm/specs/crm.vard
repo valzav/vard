@@ -1,0 +1,61 @@
+# Customer workspace: the L1 root of the project specification.
+#
+# Each block of `>` lines is one rule. It binds the whole chain unless it narrows its own scope.
+
+describe Crm
+    > A very simple customer relationship management (CRM) single-page web application for testing and
+    > experimentation. It stays small and functional, with clean code and minimal dependencies.
+
+    # Product behavior
+
+    > A user can see all customers, and can create, edit, and delete a customer.
+
+    > Each customer is in one of four stages, in this order: Prospect, Demo, Proposal, Closed. A user can
+    > drag a customer between stages, and the stage changes immediately after the drop.
+
+    > The application has two views: Customers and Pipeline. Switching between them does not reload the
+    > page.
+
+    > Both views share one application state, so a change in one view appears immediately in the other.
+
+    > Changes survive a page refresh.
+
+    > The first load takes its customers from a JSON file in the application. A user can reset the data
+    > to that file.
+
+    # Technical limits
+
+    > Use React 19 with TypeScript, Vite, Tailwind CSS, shadcn/ui, Vitest with React Testing Library, and
+    > dnd-kit. Use current stable versions of dependencies.
+
+    > The application runs entirely in the browser. It has no backend, database, API, external API, or
+    > authentication, and it does not use Docker.
+
+    > Use standard React hooks for state management. Do not use Redux, Zustand, or another state
+    > management library.
+
+    > Do not use a routing library unless it is absolutely necessary.
+
+    # Testing
+
+    > Configure Vitest and React Testing Library.
+
+    > Basic tests cover loading the initial customers, creating a customer, editing a customer, deleting
+    > a customer, changing a customer's stage, synchronization between the table and the Kanban view, and
+    > persistence through localStorage.
+
+    > Keep tests simple and focused on functionality.
+
+    # Guidance
+
+    > Prioritize simplicity, maintainability, and correct behavior over advanced features. Prefer
+    > straightforward, readable code. Keep the project structure minimal. Do not add overengineering,
+    > speculative features, or unnecessary abstraction.
+
+    # Agent directives
+
+    > An agent makes reasonable implementation decisions independently and avoids unnecessary questions.
+    > A file path in this specification is a starting point, and an agent may adjust it if necessary.
+
+    > `pnpm install` installs all dependencies. `pnpm run dev` starts the application. `pnpm run build`
+    > completes successfully. `pnpm run test` passes all tests.

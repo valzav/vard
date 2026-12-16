@@ -1,0 +1,171 @@
+# The shop's data model: products, orders, and the rules that hold on them after every event.
+
+describe ShopModel as Shop from "app.vard"
+    > The data of products and orders, and the rules that hold on it after every event.
+
+# Code order is diagnostic precedence. The label's text is the message that staff see.
+codes:
+    not_permitted          blocked,  label "Staff access required"
+    trainee_cannot_delete  blocked,  label "Trainees cannot delete records."
+    product_missing        blocked,  label "Product not found"
+    order_missing          blocked,  label "Order not found"
+    empty_update           blocked,  label "At least one field must be provided for update"
+    supplier_closed        blocked,  label "Cannot add a product from a closed supplier"
+    duplicate_name(existing: set[Product])  question, label "A product with this name already exists"
+    tax_mode_frozen        blocked,  label "Tax mode cannot be changed after orders exist for this product."
+    discount_out_of_range  blocked,  label "Discount must be at least 0 and at most 100"
+    price_negative         blocked,  label "Price must not be negative"
+    price_required         blocked,  label "A discount needs a price."
+    member_over_discount   blocked,  label "The member discount cannot exceed the discount."
+    product_has_orders     blocked,  label "Cannot delete a product with orders. Remove its orders first."
+    product_has_reviews    blocked,  label "Cannot delete a product with reviews."
+    product_retired        blocked,  label "Cannot order a retired product"
+    amount_not_positive    blocked,  label "Must be a positive decimal string"
+    amount_too_large       blocked,  label "Must be at most 4999999999999.99"
+    percent_negative       blocked,  label "Must be a non-negative percentage"
+    tax_out_of_range       blocked,  label "Tax percent must be at least 0 and below 100"
+    percent_out_of_range   blocked,  label "Percent must be at most 100"
+
+type Money: decimal(15, 2)
+type Percent: decimal(5, 2)
+type Rate: decimal(20, 8)
+
+enum ProductStatus:
+    draft,         label "Draft"
+    on_sale,       label "On sale"
+    sold_out,      label "Sold out"
+    discontinued,  label "Discontinued"
+
+# The statuses that close a product to new orders.
+let retired(status: ProductStatus) = status in ["sold_out", "discontinued"]
+
+enum Category:
+    books,  label "Books"
+    games,  label "Games"
+    tools,  label "Tools"
+
+enum TaxMode:
+    inclusive, label "Inclusive"
+    exclusive, label "Exclusive"
+
+enum CustomerType:
+    person,   label "Person"
+    business, label "Business"
+
+enum Currency:
+    USD, label "USD"
+    EUR, label "EUR"
+
+# A product is one item of the catalog, added from one supplier's offer.
+entity Product:
+    id: int identity
+        > The database generates it; `create_product` returns it as `new_id`.
+    name: text(255), label "Name"
+    supplier_name: text live, label "Supplier"  # the supplier's current name
+    status: ProductStatus = "draft", label "Status"
+    categories: list[Category] = [], label "Categories"
+    launch_date: date?, label "Launch date"    # set only by change_status
+    retire_date: date?, label "Retire date"    # set only by change_status
+    stock: int?, label "Stock"
+    featured: bool = false, label "Featured"
+    note: text?, label "Note"
+
+    # Terms. A new product copies them from its supplier's defaults; update_terms edits them.
+    tax_mode: TaxMode = "exclusive", label "Tax mode"
+    tax_pct: Percent? where value >= 0 and value < 100  else tax_out_of_range, label "Tax %"
+    price: Money? where value >= 0  else price_negative, label "Price"
+    discount_pct: Percent? where value >= 0 and value <= 100  else discount_out_of_range, label "Discount %"
+    member_discount_pct: Percent?, label "Member discount %"
+    sale_price: Money?                           # derived by update_terms
+
+    created_at: timestamp, label "Created"
+    updated_at: timestamp                        # every accepted change sets it
+
+# An order is one customer's purchase of one product.
+entity Order:
+    id: int identity
+    product: Product
+    customer_type: CustomerType, label "Customer type"
+    customer_name: text, label "Customer"
+    amount: Money where value > 0  else amount_not_positive, label "Amount"
+    order_date: date, label "Order date"
+    gross_amount: Money where value >= 0, label "Gross"  # computed, never entered; see the amounts rule below
+    net_amount: Money where value >= 0, label "Net"
+    currency: Currency = "USD", label "Currency"
+    fx_rate: Rate = 1 where value > 0  else amount_not_positive, label "FX rate to USD"
+
+    # Tax terms: copied from the product at creation, changed afterwards only by overrides.
+    group terms:
+        tax_mode: TaxMode?
+        tax_pct: Percent? where value >= 0 and value < 100  else tax_out_of_range
+        discount_pct: Percent?
+    is_overridden: bool = false, label "Override"
+
+    created_at: timestamp
+    updated_at: timestamp
+
+state products: set[Product]
+
+# Only the bound of the amount names a code. A state that breaks another line is an implementation
+# mismatch.
+state orders: set[Order]
+    invariant:
+        all o in orders:
+            # Referential integrity: delete_product refuses while a product has orders.
+            o.product in products
+            # A business customer's order carries no tax terms.
+            when o.customer_type == "business":
+                o.terms == Order.terms()
+            # A person's order keeps its product's tax mode: update_terms freezes the mode once an
+            # order exists.
+            when o.customer_type == "person":
+                o.tax_mode? == o.product.tax_mode
+            # Gross and net follow from the amount, the tax mode, and the tax.
+            o.gross_amount == gross_of(o)
+            o.net_amount == net_of(o)
+            # The inputs of an order refuse a larger amount with the same code.
+            o.amount <= largest_amount  else amount_too_large
+
+let taxed(o: Order) =
+    o.customer_type == "person" and exists o.tax_pct and o.tax_pct > 0
+
+# The amounts an order stores. With tax, the amount is the gross amount in inclusive mode and the net
+# amount in exclusive mode, and the tax gives the other one. Without tax, both equal the amount.
+let gross_of(o: Order) =
+    if taxed(o) and exists o.tax_pct and o.tax_mode? == "exclusive"
+    then round(round(o.amount, 2) * (1 + o.tax_pct / 100), 2)
+    else if taxed(o) and o.tax_mode? == "inclusive" then round(o.amount, 2)
+    else o.amount
+
+let net_of(o: Order) =
+    if taxed(o) and exists o.tax_pct and o.tax_mode? == "inclusive"
+    then round(round(o.amount, 2) * (1 - o.tax_pct / 100), 2)
+    else if taxed(o) and o.tax_mode? == "exclusive" then round(o.amount, 2)
+    else o.amount
+
+# The largest amount of an order: half of the largest value of Money, rounded down. Tax in exclusive
+# mode adds less than the amount, because a tax is below 100, so the gross amount of every order
+# fits Money.
+let largest_amount = 4999999999999.99
+
+# An order with the amounts that its other fields fix. An event that writes an order stores this
+# record, so a changed amount or tax changes the amounts too.
+let with_amounts(o: Order) = o with (gross_amount: gross_of(o), net_amount: net_of(o))
+
+# The price after the discount, or absent without a price. A price is not negative and a discount is
+# from 0 to 100, so the sale price is from 0 to the price, and fits Money.
+let sale_price_of(p: Product), label "Sale price" =
+    if exists p.price
+    then round(p.price * (1 - (p.discount_pct ?? 0) / 100), 2)
+    else absent
+
+# The terms a person's new order copies from its product.
+let product_terms(p: Product) = Order.terms(
+    tax_mode: p.tax_mode,
+    tax_pct: p.tax_pct,
+    discount_pct: p.discount_pct)
+
+# Derived product values. None of them is stored.
+let orders_of(p: Product) = {o in orders where o.product == p}
+let order_count(p: Product), label "Orders" = count(orders_of(p))
+let gross_total(p: Product), label "Sold (gross)" = sum(o.gross_amount for o in orders_of(p))

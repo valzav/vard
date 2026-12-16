@@ -1,0 +1,32 @@
+describe CrmJourneys as CrmScreens from "ui.vard"
+    > The paths of a user through the workspace.
+
+journey "A user adds a customer and moves it to the demo" by user from Workspace:
+    > Starts with the customers that the seed holds.
+    does create_customer
+    sees customers
+    does move_customer(stage: "demo")
+    elsewhere "calls the customer to agree on a date"
+
+let ada = Customer(id: "c1", name: "Ada Lovelace", company: "Analytical Engines", email: "ada@example.com", phone: "+1 555 0100", stage: "prospect")
+
+journey "A user adds the first customer and moves it to the demo" by user from Workspace:
+    story "F2"
+    milestone "sales/first-demo"
+    > Starts with no customer. The model runs this journey, because it states checks.
+    given customers == {}
+    does create_customer(input: CustomerFields(ada)) as created:
+        given new_id == "c1"
+        then after.customers == {ada}
+    sees customers == {ada}
+    elsewhere "agrees with the customer on a date for the demo"
+    does move_customer(id: created.new_id, stage: "demo"):
+        then after.customers["c1"] == ada with (stage: "demo")
+
+journey "A user starts again from the seed" by user from Workspace:
+    > The seed is a file that the server reads, so the user edits it outside the workspace.
+    given customers == {}
+    elsewhere "edits the file of the seed":
+        given seed_customers == {ada}
+    does reset_customers():
+        then after.customers == {ada}

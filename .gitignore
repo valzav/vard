@@ -1,0 +1,10 @@
+__pycache__/
+.ruff_cache/
+.DS_Store
+.local
+.venv/
+.diffmap/
+# Zed clones the grammar here and builds vard.wasm when it installs the dev extension.
+editors/zed/grammars/
+# The parser table, which the build of the package writes (hatch_build.py).
+src/vard/vard.table

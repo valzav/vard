@@ -1,0 +1,480 @@
+# Constructs of an event that Vard runs since the evaluator decides an attempt, each event with the constructs of one group. runs.md holds their scenarios, and tests/test_runs.py runs them.
+
+describe Runs
+
+codes:
+    denied      blocked
+    unlike      blocked
+    no_start    blocked
+    not_plain   blocked
+    told(found: bool?, ends: bool?, plain: bool?)  blocked
+    no_number   blocked
+    no_amount   blocked
+    not_listed  blocked
+    no_half     blocked
+    outside     blocked
+    not_scaled  blocked
+    not_inside  blocked
+    not_above   blocked
+    not_below   blocked
+    not_wide    blocked
+    not_filled  blocked
+    early       blocked
+    off_day     blocked
+    late        blocked
+    unset_day   blocked
+    then_at(day: date, at: timestamp)  blocked
+    no_item     blocked
+    not_allowed blocked
+    not_among   blocked
+    not_same    blocked
+    turned      blocked
+    not_set     blocked
+    no_next     blocked
+    no_other    blocked
+    not_known   blocked
+    too_few     blocked
+    heavy(total: int, of: int)  blocked
+    not_one     blocked
+    too_much    blocked
+    repeated    blocked
+    too_short   blocked
+    no_mark     blocked
+    shared      blocked
+    not_single  blocked
+    not_built   blocked
+    not_distinct  blocked
+    not_united  blocked
+    not_chosen  blocked
+    not_fallback  blocked
+    few(total: int)  blocked
+    not_priced  blocked
+    no_note     blocked
+    not_parted  blocked
+    not_summed  blocked
+    not_marked  blocked
+    not_held    blocked
+    no_shelf  blocked
+    not_tagged  blocked
+    not_counted  blocked
+
+contract probe
+    actors: staff
+    default deny: denied
+    events: tests, tells, members, named, wide, dated, chooses, gathers, computes, counts, feeds, builds, reads, gives, compares, matches, nests, fills, patches, inputs, stores, plans, spans, grades, mails, coded
+
+describe Server:
+    action log(id: int, title: text)
+
+let between(low: int, high: int, n: int) = low <= n and n <= high
+
+let scaled(n: int, by: int) = n * by
+
+let inside(n: int) = between(n: n, high: 5, low: 1)
+
+let whole = [1, 2]
+
+let allowed = {2.0, 3.5}
+
+let among(n: decimal(4, 1), these: set[decimal(4, 1)]) = n in these
+
+entity Ticket:
+    id: int identity
+    due: date
+    at: timestamp
+
+state tickets: set[Ticket]
+
+entity Item:
+    id: int identity
+    n: int
+    peer: Item
+
+state items: set[Item]
+
+event tests(title: text, part: text, flag: bool) by staff:
+    requires:
+        contains(title, part) == flag  else unlike
+        starts_with(title, part) != ends_with(title, part) or not flag  else no_start
+        made_of(title, letters, " ") == flag or part != "plain"  else not_plain
+
+event tells(title: text?, part: text, quiet: bool) by staff:
+    requires:
+        quiet  else told(contains(title, part), ends_with(title, part), made_of(title, part, digits))
+
+event members(n: int, d: decimal(6, 2), ns: list[int], ds: list[decimal(6, 2)]) by staff:
+    requires:
+        n in ds  else no_number
+        d in ns  else no_amount
+        d in whole  else not_listed
+        n not in [1.5, 3.0]  else no_half
+
+event named(n: int) by staff:
+    requires:
+        between(1, n: n, high: 5)  else outside
+        scaled(by: 3, n: n) < 12  else not_scaled
+        inside(n: scaled(by: 2, n: n)) or n == 4  else not_inside
+    effects:
+        log(title: "seen", id: n)
+
+event wide(n: int, m: int?) by staff:
+    requires:
+        4294967295 < 4294967296 and n != 9  else not_above
+        4294967296 < 4294967295 or n != 8  else not_below
+        (if n == 0 then 4294967296 else 4294967297) > 4294967296  else not_wide
+        (m ?? 4294967296) > n  else not_filled
+
+event dated(id: int, due: date, at: timestamp, fallback: date?) by staff:
+    requires:
+        due != "2025-12-31"  else early
+        due not in ["2026-02-01", "2026-03-01"]  else off_day
+        at != "2026-11-03T12:00:00+02:00"  else late
+        (fallback ?? "2026-05-05") == "2026-05-05"  else unset_day
+        id != 9  else then_at("2026-07-07", "2026-07-07T00:00:00+01:00")
+    ensures:
+        after.tickets[id] == Ticket(id: id, due: "2026-12-31", at: "2027-01-01T00:00:00-05:00")
+
+event chooses(id: int, fresh: bool, want: int, far: int) by staff:
+    returns:
+        item: Item
+    requires:
+        exists before.items[id]  else no_item
+    ensures:
+        all i in before.items:
+            after.items[i.id] == i with (n: i.n + 1)
+        (if fresh then item else before.items[id]).n == want
+        (if fresh then after.items[id] else before.items[id]).peer.n == far
+
+event gathers(n: decimal(4, 1), xs: list[int], ys: list[int]) by staff:
+    requires:
+        n in allowed  else not_allowed
+        among(n, {2.0, 4.5})  else not_among
+        xs == ys  else not_same
+        xs != [3, 1]  else turned
+        set(xs) == {1, 3}  else not_set
+
+describe Source:
+    host known(n: int): bool
+
+event computes(n: int, d: decimal(4, 1), flag: bool) by staff:
+    requires:
+        exists before.items[n + 1]  else no_next
+        exists before.items[if flag then n * 2 else round(d, 0)]  else no_other
+        known(n + 1)  else not_known
+
+struct Batch:
+    sizes: list[int] = []
+    tags: set[text] = {}
+
+event counts(n: decimal(4, 1), xs: list[int], b: Batch) by staff:
+    requires:
+        count({x in xs where x > 1}) >= 2  else too_few
+        sum(x for x in xs) <= 10  else heavy(sum(x for x in xs), count(xs))
+        count({a in allowed where a > n}) == 1  else not_one
+        sum(a * n for a in allowed) < 15  else too_much
+        count(b.sizes) - count(set(b.sizes)) <= count(b.tags)  else repeated
+
+describe Feed:
+    host sizes(n: int): list[int]
+    host marks: set[text]
+    host extra(n: int): list[int]?
+
+event feeds(n: int, mark: text) by staff:
+    requires:
+        count(sizes(n)) >= 2  else too_short
+        sum(s for s in sizes(n)) <= 10  else heavy(sum(s for s in sizes(n)), count(sizes(n)))
+        mark in marks  else no_mark
+        count({s in sizes(n) where s in sizes(n + 1)}) < 2  else shared
+        missing extra(n) or count(extra(n)) == 1  else not_single
+
+event builds(n: int, flag: bool, xs: list[int], ys: list[int]) by staff:
+    requires:
+        n in [n * n - 2, 9]  else not_built
+        count({n, n + 1, 3}) == 2  else not_distinct
+        count(xs + ys) == 3  else heavy(sum(v for v in xs + ys), count(xs + ys))
+        count(set(xs) + {n}) == 2  else not_united
+        n in (if flag then xs else ys)  else not_chosen
+        count(extra(n) ?? [n, n]) == 2  else not_fallback
+
+struct Part:
+    a: int
+    b: text?
+
+struct Row:
+    qty: int
+    price: decimal(6, 2)
+    note: text?
+    part: Part?
+    parts: list[Part] = []
+    marks: set[int] = {}
+
+describe Stock:
+    host held: list[Row]
+
+event reads(n: int, rows: list[Row]) by staff:
+    requires:
+        sum(r.qty for r in rows) > n  else few(sum(r.qty for r in rows))
+        sum(r.qty * r.price for r in rows) == 9  else not_priced
+        some(r in rows where missing r.note)  else no_note
+        all r in rows:
+            missing r.part or r.part.a > 0
+        else not_parted
+        sum(sum(p.a for p in r.parts) for r in rows) == 2  else not_summed
+        count({r in rows where n in r.marks}) == 1  else not_marked
+        sum(r.qty for r in held + rows) == 7  else not_held
+
+entity Shelf:
+    id: int identity
+    tags: set[text]
+    marks: list[int]
+
+state shelves: set[Shelf]
+
+event gives(id: int, n: int, tags: set[text]) by staff:
+    requires:
+        exists before.shelves[id]  else no_shelf
+        count(tags) > 1  else not_tagged
+        n not in before.shelves[id].marks  else not_counted
+    ensures:
+        after.shelves[id] == before.shelves[id] with (tags: before.shelves[id].tags + tags, marks: before.shelves[id].marks + [n, n])
+    effects:
+        all t in tags:
+            log(id, t)
+
+codes:
+    not_equal  blocked
+    not_other  blocked
+    not_both   blocked
+    not_grid   blocked
+
+event compares(n: int, rows: list[Row], more: list[Row], parts: set[Part], grid: list[list[int]], other: list[list[decimal(3, 1)]]) by staff:
+    requires:
+        rows == held  else not_equal
+        rows != more  else not_other
+        parts == {p in parts where p.a > n}  else not_both
+        grid == other  else not_grid
+
+codes:
+    not_same_row  blocked
+    not_shelf   blocked
+    not_given   blocked
+    not_left    blocked
+    not_picked  blocked
+
+event matches(id: int, n: int, flag: bool, lot: Batch, other: Batch, marks: list[int]) by staff:
+    requires:
+        exists before.shelves[id]  else no_shelf
+        lot == other  else not_same_row
+        before.shelves[id] == (before.shelves[id] with (marks: marks))  else not_shelf
+        n in (before.shelves[id] with (marks: marks)).marks  else not_given
+        count((before.shelves[id] with (id: n)).tags) == 2  else not_left
+        count((if flag then lot else Batch()).sizes) == 2  else not_picked
+
+entity Box:
+    id: int identity
+    group size:
+        w: int
+        h: int
+
+struct Nest:
+    n: int
+    part: Part
+
+struct Crate:
+    k: int
+    size: Box.size
+
+codes:
+    not_inner  blocked
+    not_chosen_part  blocked
+    not_same_nest  blocked
+    not_sized  blocked
+    not_crate  blocked
+
+event nests(flag: bool, a: Nest, b: Nest, c: Crate, d: Crate) by staff:
+    requires:
+        (a with (n: 9)).part.a == b.part.a  else not_inner
+        (if flag then a else b).part == Part(a: 1)  else not_chosen_part
+        a == b  else not_same_nest
+        c.size == d.size  else not_sized
+        Crate(k: d.k, size: d.size) == c  else not_crate
+
+entity Tray:
+    id: int identity
+    marks: list[int] = [7, 7]
+    tags: set[text] = {"a", "b", "a"}
+
+state trays: set[Tray]
+
+struct Pack:
+    n: int = 0
+    sizes: list[int] = [2, 3]
+    names: set[text] = {"x", "y", "x"}
+
+codes:
+    no_default  blocked
+    not_defaulted  blocked
+    not_cleared  blocked
+    not_kept_items  blocked
+    taken  blocked
+
+event fills(id: int, k: int, p: Pack, q: Pack, r: Pack) by staff:
+    requires:
+        p.sizes == [2, 3] and p.names == {"y", "x"}  else no_default
+        count(Pack(n: 1).names) + sum(s for s in Pack().sizes) == k  else not_defaulted
+        Pack(sizes: absent).sizes == r.sizes  else not_cleared
+        (Pack(n: k) with (n: 2)).sizes == q.sizes  else not_kept_items
+        missing before.trays[id]  else taken
+    ensures:
+        after.trays[id] == Tray(id: id)
+
+entity Card:
+    id: int identity
+    n: int
+    note: text?
+    marks: list[int] = []
+    size: Size?
+    plan: Plan?
+state cards: set[Card]
+
+input CardPatch: partial Card[n, note, marks]
+input CardIn: Card[n, note, marks]
+
+codes:
+    no_card  blocked
+    unchanged  blocked
+    no_pick  blocked
+    same_change  blocked
+
+event patches(id: int, flag: bool, p: CardPatch, q: CardPatch) by staff:
+    requires:
+        exists before.cards[id]  else no_card
+        nonempty changed(p, before.cards[id])  else unchanged
+        nonempty (if flag then p else q)  else no_pick
+        changed(p, before.cards[id]) != changed(q, before.cards[id])  else same_change
+    ensures:
+        after.cards[id] == before.cards[id] with (changed(if flag then p else q, before.cards[id]))
+
+codes:
+    no_fields  blocked
+    same_note  blocked
+
+event inputs(id: int, p: CardPatch) by staff:
+    requires:
+        exists before.cards[id]  else no_card
+        exists CardIn(p)  else no_fields
+        (CardIn(before.cards[id]).note ?? "") != (CardIn(p).note ?? "")  else same_note
+    ensures:
+        after.cards[id] == before.cards[id] with (CardPatch(p, marks: [7]))
+
+struct Size:
+    w: int
+    h: int = 1
+    tags: list[text] = []
+    pin: int?
+
+codes:
+    no_size  blocked
+    narrow  blocked
+    no_pin  blocked
+    same_size  blocked
+
+event stores(id: int, other: int, w: int, flag: bool) by staff:
+    requires:
+        exists before.cards[id]  else no_card
+        exists before.cards[id].size  else no_size
+        before.cards[id].size.w < w  else narrow
+        not flag or exists before.cards[id].size.pin  else no_pin
+        missing before.cards[other] or missing before.cards[other].size or before.cards[other].size != before.cards[id].size  else same_size
+    ensures:
+        after.cards[id] == before.cards[id] with (size: if flag then before.cards[id].size with (w: w) else Size(w: w, tags: before.cards[id].size.tags + ["x"]))
+
+enum Plan:
+    free
+    paid:
+        seats: int
+        tier: int = 1
+        note: text?
+    trial:
+        seats: int
+        days: int
+
+codes:
+    no_plan  blocked
+    plan_full  blocked
+    plan_frozen  blocked
+    plan_kept  blocked
+    plan_unlisted  blocked
+
+event plans(id: int, n: int, p: Plan, ps: set[Plan]) by staff:
+    requires:
+        exists before.cards[id]  else no_card
+        exists before.cards[id].plan and before.cards[id].plan in {"paid", "trial"}  else no_plan
+        not (before.cards[id].plan == "paid" and before.cards[id].plan.seats + n > 10)  else plan_full
+        not (before.cards[id].plan == "paid" and (before.cards[id].plan.note ?? "") == "frozen")  else plan_frozen
+        "paid" in ps and p not in ps and p != before.cards[id].plan  else plan_kept
+        before.cards[id].plan in {"trial", Plan.paid(seats: 3, tier: 2)}  else plan_unlisted
+    ensures:
+        after.cards[id] == before.cards[id] with (plan: if before.cards[id].plan == "paid" then Plan.paid(seats: before.cards[id].plan.seats + n, tier: before.cards[id].plan.tier) else Plan.trial(seats: n, days: 14))
+
+struct Span:
+    lo: int
+    hi: int where value >= 0 else span_negative
+    requires:
+        lo <= hi  else span_backward
+
+struct Lane:
+    spans: list[Span]
+
+codes:
+    span_backward  blocked
+    span_negative  blocked
+
+event spans(xs: list[Span], lane: Lane) by staff:
+    returns:
+        out: list[Span]
+    requires:
+        count(xs) >= 1  else no_item
+
+enum Grade:
+    none
+    ranked:
+        rank: int where value >= 1 else grade_low
+
+struct Graded:
+    grade: Grade
+
+codes:
+    grade_low  blocked
+
+event grades(g: Grade, gs: list[Grade], w: Graded) by staff:
+    returns:
+        out: Grade
+    requires:
+        count(gs) >= 1  else no_item
+
+describe Mail:
+    action post(s: Size, p: Plan, xs: list[int], ds: set[decimal(4, 1)])
+    action fix(c: CardPatch, z: Box.size, parts: set[Part])
+
+event mails(id: int, s: Size, p: Plan, xs: list[int], ds: set[decimal(4, 1)], c: CardPatch, parts: set[Part], loud: bool) by staff:
+    requires:
+        exists before.cards[id]  else no_card
+    effects:
+        post(s, p, xs, ds)
+        post(Size(w: 1, tags: ["b", "a"]), Plan.paid(seats: before.cards[id].n), [], {}) when loud
+        fix(c, Box.size(w: 2, h: 3), parts)
+        fix(CardPatch(note: absent), Box.size(w: 1, h: 1), {}) when loud
+
+codes:
+    sized(s: Size)  blocked
+    listed(xs: list[int], ds: set[decimal(4, 1)])  blocked
+    plans(p: Plan, ps: list[Plan])  blocked
+    patched(c: CardPatch, z: Box.size, parts: set[Part])  blocked
+
+event coded(s: Size, xs: list[int], ds: set[decimal(4, 1)], p: Plan, c: CardPatch, parts: set[Part]) by staff:
+    requires:
+        s.w < 10  else sized(s)
+        count(xs) < 3  else listed(xs, ds)
+        p == "free"  else plans(p, [p, Plan.paid(seats: 1)])
+        count(parts) < 2  else patched(c, Box.size(w: 2, h: 3), parts)

@@ -1,0 +1,223 @@
+# The shop's events: the eight events that change products and orders.
+#
+# Each event's ensures states only what the event changes: by the frame rule, every other state and
+# every other record stays unchanged, and a refused event changes nothing. An event's effects outside
+# this model, such as activity entries, are listed in its "effects:" section.
+
+describe ShopActions as ShopModel from "model.vard"
+    > The eight events that change products and orders.
+
+# Trainees are staff, so "by staff" admits them; "actor is not trainee" refuses them where an event
+# deletes a record.
+contract shop
+    actors: staff, trainee is staff
+    default deny: not_permitted
+    events: create_product, update_product, update_terms, change_status, delete_product, create_order, update_order, delete_order
+
+# The server, described for whoever implements it. Declaring a host value or an action runs nothing.
+describe Server:
+    > The shop's server. It runs each event in one database transaction, so an event's state change
+    > and its effects commit together or not at all.
+
+    host today: date
+        > The current UTC date, from the server's clock.
+
+    host now: timestamp
+        > The current time, from the server's clock.
+
+    host has_reviews(p: Product): bool
+        > True when at least one customer review belongs to the product. The check locks the
+        > product's reviews, so none can be added before the event commits.
+
+    action log_activity(p: Product)
+        > Adds an entry that describes the event to the product's activity log.
+
+    action notify_supplier(supplier_name: text)
+        > Sends the supplier a message that describes the event.
+
+    action archive_order(o: Order)
+        > Keeps a copy of the order in the archive.
+
+    action reprice_orders(os: set[Order])
+        > Recomputes the invoice lines of each order and replaces its unpaid lines.
+
+# The supplier offer a product is added from. Suppliers are outside this model, so the host supplies
+# these facts.
+struct Offer:
+    supplier_name: text
+    product_name: text(255)                  # the bound of a product's name
+    supplier_closed: bool
+    defaults: TermDefaults?                  # the supplier's default terms
+
+struct TermDefaults:
+    tax_mode: TaxMode?
+    tax_pct: Percent? where value >= 0 and value < 100  else tax_out_of_range
+    price: Money? where value >= 0  else price_negative
+    discount_pct: Percent? where value >= 0 and value <= 100  else discount_out_of_range
+
+# ── Inputs ─────────────────────────────────────────────────────────────────
+
+# The product fields that the create and update inputs accept.
+input ProductFields: Product[categories, stock, featured, note]
+
+input ProductPatch: partial ProductFields
+
+# Product terms. The sale price is not an input: update_terms computes it.
+input TermsInput: partial Product[tax_mode, tax_pct, price, discount_pct, member_discount_pct]
+
+# A field with a default may be omitted from a complete input; it then takes the default. The
+# amount keeps the bound that the invariant of orders states.
+input OrderInput: Order[customer_type, customer_name, amount, order_date, currency, fx_rate]
+    where amount:
+        value <= largest_amount  else amount_too_large
+
+# The customer and the product never change after creation.
+input OrderPatch: partial Order[amount, order_date, currency, fx_rate]
+    where amount:
+        value <= largest_amount  else amount_too_large
+
+# Per-order overrides of the tax terms. An omitted field keeps the term the order would have without
+# it, and a field set to absent clears the term.
+input Overrides: partial Order.terms[-tax_mode]
+    where tax_pct:
+        value >= 0  else percent_negative
+        value < 100  else tax_out_of_range
+    where discount_pct:
+        value >= 0  else percent_negative
+        value <= 100  else percent_out_of_range
+
+# ── Products ───────────────────────────────────────────────────────────────
+
+event create_product(offer: Offer, input: ProductPatch, acknowledge_duplicate: bool) by staff:
+    returns:
+        new_id: int
+    let:
+        seed = offer.defaults ?? TermDefaults()
+        same_name = {p in before.products where p.name == offer.product_name}
+        # A missing value given to an optional field leaves that field absent.
+        product = Product(input,
+            id: new_id,
+            name: offer.product_name,
+            supplier_name: offer.supplier_name,
+            tax_mode: seed.tax_mode ?? "exclusive",
+            tax_pct: seed.tax_pct,
+            price: seed.price,
+            discount_pct: seed.discount_pct,
+            created_at: now,
+            updated_at: now)
+    requires:
+        not offer.supplier_closed  else supplier_closed
+        # Two products may share a name; a second one needs an explicit acknowledgment.
+        # The argument is the existing products, which the interface lists.
+        acknowledge_duplicate or count(same_name) == 0  else duplicate_name(same_name)
+    ensures:
+        after.products == before.products + {product}
+    effects:
+        notify_supplier(offer.supplier_name)
+        log_activity(product)
+
+event update_product(id: int, patch: ProductPatch) by staff:
+    requires:
+        exists before.products[id]  else product_missing
+        nonempty patch  else empty_update
+    ensures:
+        after.products[id] == before.products[id] with (patch, updated_at: now)
+
+event update_terms(id: int, terms: TermsInput) by staff:
+    let:
+        product = before.products[id]
+        t = product with (terms)
+    requires:
+        exists product  else product_missing
+        when exists terms.tax_mode and terms.tax_mode != product.tax_mode:
+            order_count(product) == 0  else tax_mode_frozen
+        when exists t.discount_pct:
+            exists t.price  else price_required
+        when exists t.member_discount_pct:
+            t.member_discount_pct <= (t.discount_pct ?? 0)  else member_over_discount
+    ensures:
+        after.products[id] == t with (sale_price: sale_price_of(t), updated_at: now)
+    effects:
+        log_activity(product)
+    # Existing orders keep the terms they copied.
+
+# Every status may follow every other status.
+event change_status(id: int, status: ProductStatus) by staff:
+    let product = before.products[id]
+    requires:
+        exists product  else product_missing
+    ensures:
+        after.products[id] == product with (
+            status: status,
+            launch_date: if status == "on_sale" and missing product.launch_date then today else product.launch_date,
+            retire_date: if retired(status) and missing product.retire_date then today else product.retire_date,
+            updated_at: now)
+    effects:
+        log_activity(product) when status != product.status
+        reprice_orders(orders_of(product)) when retired(product.status) != retired(status)
+
+event delete_product(id: int) by staff:
+    requires:
+        actor is not trainee  else trainee_cannot_delete
+        exists before.products[id]  else product_missing
+        order_count(before.products[id]) == 0  else product_has_orders
+        not has_reviews(before.products[id])  else product_has_reviews
+    ensures:
+        after.products == {p in before.products where p.id != id}
+    effects:
+        notify_supplier(before.products[id].supplier_name)
+
+# ── Orders ─────────────────────────────────────────────────────────────────
+
+# Staff may order any product that is not retired, including a draft product, and more than once.
+event create_order(product_id: int, input: OrderInput, overrides: Overrides) by staff:
+    returns:
+        new_id: int
+    let:
+        product = before.products[product_id]
+        # with_amounts in model.vard gives the order its gross_amount and net_amount.
+        order = Order(input,
+            terms: if input.customer_type == "person" then product_terms(product) with (overrides) else Order.terms(),
+            id: new_id,
+            product: product,
+            is_overridden: nonempty overrides,
+            created_at: now,
+            updated_at: now)
+    requires:
+        exists product  else product_missing
+        not retired(product.status)  else product_retired
+    ensures:
+        after.orders == before.orders + {with_amounts(order)}
+    effects:
+        log_activity(product)
+        reprice_orders({order})
+
+event update_order(id: int, patch: OrderPatch, overrides: Overrides?) by staff:
+    let:
+        o = before.orders[id]
+        # The flag records that overrides were submitted, for a business customer too.
+        flagged = o.is_overridden or (exists overrides and nonempty overrides)
+    requires:
+        exists o  else order_missing
+        nonempty patch or exists overrides  else empty_update
+    ensures:
+        when o.customer_type == "person" and exists overrides:
+            after.orders[id] == with_amounts(o with (patch, terms: o.terms with (overrides),
+                is_overridden: flagged, updated_at: now))
+        when not (o.customer_type == "person" and exists overrides):
+            after.orders[id] == with_amounts(o with (patch, is_overridden: flagged, updated_at: now))
+    # The overrides apply to the order's stored terms, not to the product's current terms.
+    effects:
+        log_activity(o.product)
+        reprice_orders({after.orders[id]})
+
+event delete_order(id: int) by staff:
+    > The procedure also requires the argument `confirm: true`; the interface sends it only after the user
+    > confirms.
+    requires:
+        actor is not trainee  else trainee_cannot_delete
+        exists before.orders[id]  else order_missing
+    ensures:
+        after.orders == {x in before.orders where x.id != id}
+    effects:
+        archive_order(before.orders[id])

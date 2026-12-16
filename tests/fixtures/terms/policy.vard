@@ -1,0 +1,49 @@
+describe Policy as Gateway from "calls.vard"
+    > One tenant's rules of a vote on a startup.
+
+codes:
+    startup_missing  blocked, label "The CRM has no such startup"
+    already_voted    blocked, label "This person has already voted on this startup"
+
+describe Crm:
+    > What the gateway reads from the tenant's CRM for a check, and what it asks the CRM to do.
+    service: "crm"
+
+    host startup_exists(startup: int): bool
+        > True when the CRM has the startup.
+        read:
+            tool: "crm.startup_get"
+            arguments:
+                "id": startup
+            value: "found"
+
+    host has_voted(startup: int, person: text): bool
+        > True when the CRM holds this person's vote on the startup.
+        read:
+            tool: "crm.startup_voted"
+            arguments:
+                "id": startup
+                "voter": person
+            value: "voted"
+
+    action cast_vote(startup: int, in_favor: bool)
+        > Records the requester's vote on a startup.
+        call:
+            tool: "crm.startup_vote"
+            arguments:
+                "id": startup
+                "vote.inFavor": in_favor
+                "source": "gateway"
+
+contract tenant
+    actors: agent
+    default deny: not_permitted
+    events: vote_for_startup
+
+event vote_for_startup(agent: text, requester: text, startup: int, in_favor: bool) by agent:
+    > Records the requester's vote on a startup.
+    requires:
+        startup_exists(startup)  else startup_missing
+        not has_voted(startup, requester)  else already_voted
+    effects:
+        cast_vote(startup, in_favor)

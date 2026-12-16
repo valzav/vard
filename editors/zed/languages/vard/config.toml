@@ -1,0 +1,14 @@
+name = "Vard"
+grammar = "vard"
+# Markdown fences take the language by name or by suffix: ```vard and ```contract.
+path_suffixes = ["vard", "contract"]
+line_comments = ["# "]
+tab_size = 4
+hard_tabs = false
+increase_indent_pattern = ":\\s*(#.*)?$"
+brackets = [
+  { start = "(", end = ")", close = true, newline = true },
+  { start = "[", end = "]", close = true, newline = true },
+  { start = "{", end = "}", close = true, newline = true },
+  { start = "\"", end = "\"", close = true, newline = false, not_in = ["string", "comment"] },
+]

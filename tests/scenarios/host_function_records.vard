@@ -1,0 +1,162 @@
+# A host function that returns a set of records (docs/language-reference.md §4.13).
+
+describe HostFunctionRecords
+
+codes:
+    not_permitted  blocked
+    invalid_csv    blocked
+    too_many       blocked
+
+contract imports
+    actors: user
+    default deny: not_permitted
+    events: import_customers, add_customers, import_small, import_kind, import_through_let, import_flag, import_filled, import_in_loop
+
+enum Kind:
+    person
+    company
+
+entity Customer:
+    id: text identity
+    name: text
+    nick: text?
+
+state customers: set[Customer]
+
+describe Browser:
+    host csv_is_valid(file: text): bool
+    host csv_customers(file: text): set[Customer]
+    host by_kind(kind: Kind): set[Customer]
+    host by_flag(on: bool): set[Customer]
+
+let ada = Customer(id: "1", name: "Ada")
+let grace = Customer(id: "2", name: "Grace", nick: "G")
+let alan = Customer(id: "3", name: "Alan")
+
+event import_customers(file: text) by user:
+    requires:
+        csv_is_valid(file)  else invalid_csv
+    ensures:
+        after.customers == csv_customers(file)
+
+event add_customers(file: text) by user:
+    ensures:
+        after.customers == before.customers + csv_customers(file)
+
+event import_small(file: text) by user:
+    requires:
+        count(csv_customers(file)) <= 1  else too_many
+        not some(c in csv_customers(file) where c.name == "Banned")  else invalid_csv
+    ensures:
+        after.customers == {c in csv_customers(file) where c.name != "Skipped"}
+
+let chosen(file: text) = csv_customers(file)
+
+event import_through_let(file: text) by user:
+    let rows = chosen(file)
+    ensures:
+        after.customers == rows
+
+event import_kind(kind: Kind) by user:
+    ensures:
+        after.customers == by_kind(kind)
+
+event import_flag() by user:
+    ensures:
+        after.customers == by_flag(true)
+        csv_customers("a.csv") != by_flag(false)
+
+event import_filled(file: text) by user:
+    requires:
+        csv_customers(file) != {}  else invalid_csv
+    ensures:
+        after.customers == csv_customers(file)
+
+event import_in_loop(file: text) by user:
+    let chosen_file = file
+    requires:
+        not some(c in before.customers where count(csv_customers(chosen_file)) > 1)  else too_many
+    ensures:
+        after.customers == before.customers
+
+scenario "Importing replaces the customers with the records of the file":
+    given customers == {ada, grace}
+    given csv_is_valid("alan.csv") == true
+    given csv_customers("alan.csv") == {alan}
+    when import_customers(file: "alan.csv") by user
+    then after.customers == {alan}
+    never after.customers == {ada, grace}
+    never after.customers == {}
+    refused invalid_csv if csv_is_valid("alan.csv") == false
+
+scenario "A file with a header and no customers empties them":
+    given customers == {ada}
+    given csv_is_valid("empty.csv") == true
+    given csv_customers("empty.csv") == {}
+    when import_customers(file: "empty.csv") by user
+    then after.customers == {}
+    never after.customers == {ada}
+
+scenario "Each file has its own records":
+    given csv_is_valid("alan.csv") == true
+    given csv_customers("ada.csv") == {ada, grace}
+    given csv_customers("alan.csv") == {alan}
+    when import_customers(file: "alan.csv") by user
+    then after.customers == {alan}
+    never after.customers == {ada, grace}
+
+scenario "A record's fields count, and one identity differs between files":
+    given csv_is_valid("b.csv") == true
+    given csv_customers("a.csv") == {Customer(id: "1", name: "Ada")}
+    given csv_customers("b.csv") == {Customer(id: "1", name: "Augusta", nick: "A")}
+    when import_customers(file: "b.csv") by user
+    then after.customers == {Customer(id: "1", name: "Augusta", nick: "A")}
+    never after.customers == {Customer(id: "1", name: "Ada")}
+    never after.customers == {Customer(id: "1", name: "Augusta")}
+
+scenario "A sum with the records of a call":
+    given customers == {ada}
+    given csv_customers("alan.csv") == {alan}
+    when add_customers(file: "alan.csv") by user
+    then after.customers == {ada, alan}
+    never after.customers == {alan}
+
+scenario "A requirement counts and filters the records of a call":
+    given csv_customers("a.csv") == {ada}
+    when import_small(file: "a.csv") by user
+    then after.customers == {ada}
+    refused too_many if csv_customers("a.csv") == {ada, grace}
+    refused invalid_csv if csv_customers("a.csv") == {Customer(id: "9", name: "Banned")}
+
+scenario "A call through a definition and a binding":
+    given csv_customers("a.csv") == {ada}
+    when import_through_let(file: "a.csv") by user
+    then after.customers == {ada}
+    never after.customers == {}
+
+scenario "A closed parameter takes a row for each of its values":
+    given by_kind("person") == {ada}
+    given by_kind("company") == {grace}
+    when import_kind(kind: "person") by user
+    then after.customers == {ada}
+    never after.customers == {grace}
+
+scenario "An argument may be a literal, and two calls compare":
+    given by_flag(true) == {ada}
+    given by_flag(false) == {grace}
+    given csv_customers("a.csv") == {ada}
+    when import_flag() by user
+    then after.customers == {ada}
+
+scenario "A call compares with the empty set in a requirement":
+    given csv_customers("a.csv") == {ada}
+    when import_filled(file: "a.csv") by user
+    then after.customers == {ada}
+    refused invalid_csv if csv_customers("a.csv") == {}
+
+scenario "A `let` of a parameter as an argument within a quantifier":
+    given customers == {ada}
+    given csv_customers("a.csv") == {alan}
+    when import_in_loop(file: "a.csv") by user
+    then after.customers == {ada}
+    refused too_many if csv_customers("a.csv") == {alan, grace}

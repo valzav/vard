@@ -1,0 +1,93 @@
+describe TenantVote as Gateway from "calls.vard"
+    > A tenant's rules of a vote on a startup. The gateway reads the state of the vote from the
+    > tenant's CRM as one struct, by one call of a tool.
+
+codes:
+    not_a_voter              blocked, label "This person does not vote"
+    startup_missing          blocked, label "The CRM has no such startup"
+    no_vote_at_status        blocked, label "No vote is taken on a startup with this status"
+    already_voted            blocked, label "This person has already voted on this startup"
+    no_quorum                blocked, label "Fewer than four of the six voters have voted"
+    no_majority              blocked, label "The votes in favor are not more than half of the votes"
+    late_round_voter_absent  blocked, label "On a late round, the voter eve must take part in the vote"
+
+enum PipelineStatus:
+    prospect,    label "Prospect"
+    screening,   label "Screening"
+    review,      label "Review"
+    watch_later, label "Monitoring"
+    trash,       label "Trash"
+    deal,        label "Deal"
+
+# What the gateway reads about the vote on one startup.
+struct VoteState:
+    status: PipelineStatus
+    voters: set[text]
+        > Everyone who has voted on the startup.
+    in_favor: set[text]
+        > Those of the voters who voted in favor.
+    late_round: bool
+        > True when the startup's round is a late one.
+
+describe Crm:
+    > What the gateway reads from the tenant's CRM for a check, and what it asks the CRM to do.
+    service: "crm"
+
+    host vote_state(startup: int): VoteState?
+        > The state of the vote on a startup, and nothing when the CRM has no such startup.
+        read:
+            tool: "crm.startup_vote_state"
+            arguments:
+                "id": startup
+            fields:
+                "status": "pipelineStatus"
+                "voters": "voters"
+                "in_favor": "votersInFavor"
+                "late_round": "round.late"
+
+    action cast_vote(startup: int, in_favor: bool)
+        > Records the requester's vote on a startup.
+        call:
+            tool: "crm.startup_vote"
+            arguments:
+                "id": startup
+                "vote.inFavor": in_favor
+
+    action set_status(startup: int, status: PipelineStatus)
+        > Changes a startup's pipeline status.
+        call:
+            tool: "crm.startup_update"
+            arguments:
+                "id": startup
+                "data.pipelineStatus": status
+
+let voter(person: text) = person in ["ann", "bob", "cid", "dee", "eve", "fay"]
+
+contract tenant
+    actors: agent
+    default deny: not_permitted
+    events: vote_for_startup, move_startup_to_deal
+
+event vote_for_startup(agent: text, requester: text, startup: int, in_favor: bool) by agent:
+    > Records the requester's vote on a startup.
+    let state = vote_state(startup)
+    requires:
+        voter(requester)  else not_a_voter
+        exists state  else startup_missing
+        not (state.status in ["prospect", "watch_later", "trash"])  else no_vote_at_status
+        not (requester in state.voters)  else already_voted
+    effects:
+        cast_vote(startup, in_favor)
+
+event move_startup_to_deal(agent: text, requester: text, startup: int) by agent:
+    > Moves a startup to the status Deal after the vote has passed.
+    let state = vote_state(startup)
+    let cast = {p in state.voters where voter(p)}
+    let favor = {p in state.in_favor where voter(p)}
+    requires:
+        exists state  else startup_missing
+        count(cast) >= 4  else no_quorum
+        count(favor) * 2 > count(cast)  else no_majority
+        not state.late_round or "eve" in cast  else late_round_voter_absent
+    effects:
+        set_status(startup, "deal")

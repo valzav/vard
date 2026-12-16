@@ -1,0 +1,35 @@
+# Runs scripts/check.sh, the checks that AGENTS.md asks for before a pull request, on each
+# Python that the package names in pyproject.toml.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # editors/check.sh compares the grammar with the commit that the Zed extension names.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # A newer tree-sitter can generate another parser from the same grammar.
+      - run: npm install --global tree-sitter-cli@0.27.1
+      # The image holds Postgres, and its initdb and pg_ctl are not on PATH.
+      - run: pg_config --bindir >> "$GITHUB_PATH"
+      - run: scripts/check.sh

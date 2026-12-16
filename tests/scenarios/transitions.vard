@@ -1,0 +1,103 @@
+# Events that keep every line of `transition:` (docs/language-reference.md, section 4.8). A line of
+# `transition:` reads the state before and the state after an event, and every event keeps it, but
+# an event that names a section `transition NAME:` with `breaks`. Each event below keeps the lines
+# that bind it. tests/test_transitions.py checks transitions of these events, as they stand and with
+# one line changed.
+
+describe Desk
+
+codes:
+    not_permitted   blocked
+    ticket_missing  blocked
+    ticket_taken    blocked
+    ticket_closed   blocked
+    ticket_open     blocked
+    ticket_fresh    blocked
+    fewer_replies   blocked
+
+contract desk
+    actors: agent
+    default deny: not_permitted
+    events: open_ticket, reply, set_status, reopen, archive
+
+enum Status:
+    open
+    closed
+
+entity Ticket:
+    id: int identity
+    status: Status
+    replies: int where value >= 0
+
+entity Stub:
+    id: int identity
+    replies: int
+
+let closed(t: Ticket) = t.status == "closed"
+
+state tickets: set[Ticket]
+    transition:
+        # The count of a ticket's replies never falls.
+        all t in before.tickets where exists after.tickets[t.id]:
+            after.tickets[t.id].replies >= t.replies
+    # A closed ticket is not opened again, but by `reopen`.
+    transition closed_stays_closed:
+        all t in before.tickets where exists after.tickets[t.id]:
+            when closed(t):
+                closed(after.tickets[t.id])
+
+state stubs: set[Stub]
+    transition:
+        # The archive loses no stub.
+        count(after.stubs) >= count(before.stubs)
+        all s in before.stubs:
+            after.stubs[s.id].id? == s.id
+        # A ticket leaves only when it is closed, and it leaves a stub.
+        all t in before.tickets where missing after.tickets[t.id]:
+            closed(t)
+            exists after.stubs[t.id]
+
+event open_ticket(id: int) by agent:
+    requires:
+        missing before.tickets[id]  else ticket_taken
+    ensures:
+        after.tickets[id] == Ticket(id: id, status: "open", replies: 0)
+
+# The new count is no smaller than the count of the ticket.
+event reply(id: int, replies: int) by agent:
+    let t = before.tickets[id]
+    requires:
+        exists t  else ticket_missing
+        replies >= t.replies  else fewer_replies
+    ensures:
+        after.tickets[id] == t with (replies: replies)
+
+# A closed ticket keeps its status.
+event set_status(id: int, status: Status) by agent:
+    let t = before.tickets[id]
+    requires:
+        exists t  else ticket_missing
+        not closed(t)  else ticket_closed
+    ensures:
+        after.tickets[id] == t with (status: status)
+
+# A ticket with a reply is open again, a closed one too: the one event that breaks
+# `closed_stays_closed`.
+event reopen(id: int) by agent:
+    breaks tickets.closed_stays_closed
+    let t = before.tickets[id]
+    requires:
+        exists t  else ticket_missing
+        t.replies > 0  else ticket_fresh
+    ensures:
+        after.tickets[id] == t with (status: "open")
+
+# A closed ticket leaves, and a stub with its replies stays in the archive.
+event archive(id: int) by agent:
+    let t = before.tickets[id]
+    requires:
+        exists t  else ticket_missing
+        closed(t)  else ticket_open
+    ensures:
+        after.tickets == {x in before.tickets where x.id != id}
+        after.stubs[id] == Stub(id: id, replies: t.replies)

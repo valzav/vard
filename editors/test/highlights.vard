@@ -1,0 +1,411 @@
+# The captures that editors/zed/languages/vard/highlights.scm gives the words of this file.
+# A line `#! WORD CAPTURE` states the capture of the first WORD of the line above it, and
+# `#! WORD -` states that the word has none. editors/test/highlights.py checks each line.
+# The file shows forms of the notation and is no model: `vard check` does not read it.
+
+codes:
+    # A code with parameters keeps the color of a call where it is declared.
+    review_required(pr: PullRequest)  blocked
+    #! review_required function
+    #! PullRequest type
+    customer_missing  blocked, label "Customer not found"
+    #! customer_missing constant
+    #! label keyword
+
+rule codes:
+    duplicate_path, label "Two pages have the same path"
+    #! duplicate_path constant
+
+requires:
+    all e: event:
+        #! event type.builtin
+        nonempty e.states
+    else duplicate_path
+    when some(p: page):
+        all e: event:
+            #! event type.builtin
+            e == e
+        else duplicate_path
+
+describe Rules:
+    rule codes:
+        missing_name, label "Missing name"
+        #! missing_name constant
+    requires:
+        all e: event where e.actor == "operator":
+            #! all keyword
+            #! e -
+            #! event type.builtin
+            #! actor property
+            not nonempty e.states
+        else missing_name
+        #! missing_name constant
+
+event delete_customer(id: text) by user:
+    #! delete_customer function
+    requires:
+        exists before.customers[id]  else customer_missing
+        #! before keyword
+        #! customers property
+        #! customer_missing constant
+        review = review_of(pr)  else review_required(pr)
+        #! review_of function
+        #! review_required constant
+        # The `else` of the `if` takes a branch, and the last `else` a code.
+        stale = if fresh then none_of(pr) else review_of(pr)  else review_stale(pr)
+        #! if keyword
+        #! then keyword
+        #! review_of function
+        #! review_stale constant
+        all c in changes:
+            c.reviewed
+        else unreviewed(c)
+        #! else keyword
+        #! unreviewed constant
+    outcomes:
+        some review  => review_stale(review.covered, pr.head)
+        #! review_stale constant
+        otherwise  => merged
+        #! merged constant
+    ensures:
+        after.customers == before.customers
+        #! after keyword
+        #! before keyword
+
+button Save:
+    title: if creating then product.name else title_of(order)
+    #! title_of function
+    sends: if creating
+        then create_order(product.id)
+        else update_order(order.id)
+        #! else keyword
+        #! update_order function
+    help: if creating then fallback else other
+    #! fallback -
+    #! other -
+    enabled: if creating then ready
+        and valid(order) else allowed(order)
+        #! valid function
+        #! allowed function
+    on refused duplicate_name(existing):
+        #! refused keyword
+        #! duplicate_name constant
+        show(existing)
+        #! show function
+
+scenario "Deleting a customer removes only that record":
+    given customers == {ada, grace}
+    when delete_customer(id: "c1") by user
+    then after.customers == {grace}
+    effects none
+    #! effects keyword
+    #! none keyword
+    refused customer_missing if before.customers == {grace}
+    #! refused keyword
+    #! customer_missing constant
+    #! before keyword
+
+scenario "The screens keep the interface rules":
+    then no findings
+    #! no keyword
+    #! findings keyword
+    # `becomes` stands after a letter of two bytes: the check counts columns in bytes.
+    reports duplicate_path if "path: entrée" becomes "path: entry"
+    #! reports keyword
+    #! duplicate_path constant
+    #! becomes keyword
+
+journey "A user adds a customer" by user from Workspace:
+#! journey keyword
+#! by keyword
+#! user -
+#! from keyword
+#! Workspace type
+    story "F2"
+    #! story keyword
+    milestone "sales/first-demo"
+    #! milestone keyword
+    given customers == {}
+    #! given keyword
+    #! customers -
+    does create_customer
+    #! does keyword
+    #! create_customer -
+    does create_customer(input: CustomerFields(ada)) as created by user:
+    #! does keyword
+    #! as keyword
+    #! created -
+    #! by keyword
+        given new_id == "c1"
+        #! given keyword
+        then after.customers == {ada}
+        #! then keyword
+    sees customers == {ada}
+    #! sees keyword
+    #! customers -
+    elsewhere "edits the file of the seed":
+    #! elsewhere keyword
+        given seed_customers == {ada}
+        #! given keyword
+    does move_customer(stage: "demo") by user
+    #! does keyword
+    #! move_customer function
+    sees customers
+    #! sees keyword
+    #! customers -
+    does Terms.ping("done")
+    #! does keyword
+    sees Terms.total
+    #! sees keyword
+    elsewhere "calls the customer"
+    #! elsewhere keyword
+    at Workspace:
+    #! at keyword
+    #! Workspace type
+        does create_customer
+        #! does keyword
+    at Terms.Board:
+    #! at keyword
+
+scenario "A comment may end a line":
+    then no findings  # none expected
+    #! findings keyword
+    effects none  # nothing performed
+    #! none keyword
+    reports duplicate_path if "old" becomes "new"  # an edit
+    #! duplicate_path constant
+    #! becomes keyword
+
+entity Customer:
+    id: text  identity
+    #! identity keyword
+    state: "open" | "closed"  live
+    #! live keyword
+    group contact:
+        email: text  live
+        #! live keyword
+    rank: int where live else denied
+    #! live -
+    code: text  identity live
+    #! identity keyword
+    #! live keyword
+    level: partial where live else denied
+    #! live -
+
+input CustomerPatch: partial Customer[state]
+#! partial keyword
+
+record ReviewReport by reviewer about PullRequest:
+#! about keyword
+    covered: sha  live
+    #! live keyword
+
+events:
+    merged(PullRequest)  operation "merge"  carries strategy: text?
+    #! operation keyword
+    #! carries keyword
+    revalidated(PullRequest)  carries reason: text
+    #! carries keyword
+
+report summary:
+    sections: "Outcome", "Findings"
+    #! sections property
+    empty section: "None"
+    #! empty -
+    #! section -
+    status: "done" | "blocked"
+    #! status property
+
+element table:
+    rows: collection  main subject
+    #! collection type.builtin
+    #! main keyword
+    #! subject keyword
+    columns: list[data_ref]  main
+    #! data_ref type.builtin
+    #! main keyword
+    target: page or element
+    #! element type.builtin
+    choice: value or label  main
+    #! label type.builtin
+    #! main keyword
+    to: element  main reference
+    #! main keyword
+    #! reference keyword
+    dialog: bool  variant
+    #! bool type.builtin
+    #! variant keyword
+    framed: bool  main variant
+    #! main keyword
+    #! variant keyword
+    variant: bool
+    #! variant property
+    kind: variant
+    #! variant -
+    exposes item: item of rows  subject
+    #! subject keyword
+    selected: name[item of rows]
+    #! name type.builtin
+    #! item keyword
+    #! of keyword
+    exposes row: item of rows
+    #! item keyword
+    #! of keyword
+    exposes draft: partial input  subject
+    #! partial keyword
+    #! input type.builtin
+    #! subject keyword
+
+action notify(message: label)
+#! label type.builtin
+
+describe Kit:
+    element grid:
+        rows: collection  subject
+        #! collection type.builtin
+        #! subject keyword
+        exposes cell: item of rows
+        #! item keyword
+        #! of keyword
+        exposes draft: partial input
+        #! partial keyword
+        #! input type.builtin
+    action toast(message: label)
+    #! label type.builtin
+
+# A kind that stands under a description or an entry, and an element under each.
+describe Calls:
+    element service for describe:
+    #! service type
+    #! for keyword
+    #! describe keyword
+        registry_name: text  main
+    element read for host:
+    #! host keyword
+        tool: text
+    element call for action:
+    #! action keyword
+        tool: text
+
+describe Crm:
+    service: "crm"
+    #! service property
+    host voted(id: int): bool
+        read:
+        #! read property
+            tool: "crm.voted"
+            #! tool property
+    action vote(id: int)
+        call:
+        #! call property
+            tool: "crm.vote"
+
+# Forms that look like the ones above, and are not.
+
+element form:
+    label: label?
+    #! label property
+
+host reports(n: int): bool
+
+event check(n: int) by user:
+    requires:
+        reports(n)  else denied
+        #! reports function
+        #! n -
+        #! denied constant
+        draft.before.id == n  else denied
+        #! before property
+        draft.then == n  else denied
+        #! then property
+        draft.subject == n  else denied
+        #! subject property
+        move(item.id, value)  else denied
+        #! item -
+        #! value -
+
+picker Reasons:
+    codes:
+        option "Old"
+        #! option -
+    card "old", becomes "new"
+    #! becomes -
+
+# An element of a kind `effects`, with the label `none`, and values and slots named like
+# the words of declarations. The query reads a line alone, so `effects none` reads as the
+# line of a scenario.
+row Screen:
+    effects none
+    #! none keyword
+    visible: true and live
+    #! live -
+    title: partial
+    #! partial -
+    element:
+        label: value
+        #! value -
+        source: event
+        #! event -
+    # The query does not see the commas, so these slots read as an event's signature.
+    identity(1), operation "read", carries "a value"
+    #! operation keyword
+    #! carries keyword
+
+let total = item + of + value
+#! item -
+#! of -
+
+report Screen:
+    sections: ["Header"]
+    #! sections property
+    status: "ready"
+    #! status property
+
+# The query does not see the commas, so this element reads as a record's declaration.
+record entry, by reviewer, about topic
+#! about keyword
+
+record Screen:
+    visible: true and live
+    #! live -
+
+report Screen:
+    empty section: "None"
+    #! empty -
+    #! section -
+
+# The mark of a declaration that the implementation does not meet yet. A field or an
+# enum's value of the name is no mark.
+state invoices: set[Invoice]
+    planned "ROAD-07"
+    #! planned keyword
+
+entity Task:
+    planned: bool
+    #! planned property
+
+enum Phase:
+    planned, label "Planned"
+    #! planned constant
+
+# What every transition keeps, in a section without a name and in one with a name, and
+# the event that breaks the lines of the section with a name. A field `breaks` is no
+# keyword.
+state tickets: set[Ticket]
+    transition:
+        #! transition keyword
+        count(after.tickets) >= count(before.tickets)
+    transition closed_stays_closed:
+        #! transition keyword
+        #! closed_stays_closed -
+        count(after.tickets) >= 0
+
+event reopen(id: int) by agent:
+    breaks tickets.closed_stays_closed
+    #! breaks keyword
+    #! tickets -
+    #! closed_stays_closed property
+
+entity Move:
+    breaks: int
+    #! breaks property

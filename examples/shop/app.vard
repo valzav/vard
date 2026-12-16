@@ -1,0 +1,6 @@
+# A small shop: what this specification is about.
+
+describe Shop
+    > A shop that sells products to people and businesses. Staff manage the product catalog and record
+    > orders. The specification states the data, the rules that hold on it, the events that change it,
+    > and the staff screens that send those events.
