@@ -534,12 +534,14 @@ struct Any:
         path.write_text(self.MODEL)
         self.model = application.load(str(path))
 
-    def differences(self, struct: str, value: dict) -> list[str]:
+    def differences(
+        self, struct: str, value: dict, other: dict | None = None
+    ) -> list[str]:
         """The differences of a struct from a schema whose property `value` has
         this schema. The schema requires the property when the struct's field
         cannot be omitted. The schema's property `other` is out of scope."""
         schema = {
-            "properties": {"value": value, "other": {"type": "string"}},
+            "properties": {"value": value, "other": other or {"type": "string"}},
             "required": [] if struct.startswith("Maybe") else ["value"],
         }
         entry = {"schema": "m.py#S", "struct": struct, "out_of_scope": ["other"]}
@@ -605,6 +607,21 @@ struct Any:
         self.assertEqual(
             self.differences("MaybeText", {"anyOf": [text, null, noted]}), []
         )
+        # A null option that keeps null out is no option.
+        never = {"type": "null", "enum": ["no null"]}
+        accepts = ["the schema accepts null; the field cannot be absent"]
+        for struct, value, found in (
+            ("Text", {"oneOf": [text, never, noted]}, accepts),
+            ("MaybeText", {"oneOf": [text, never, noted]}, []),
+            ("Text", {"oneOf": [text, never]}, []),
+            ("Text", {"anyOf": [text, never]}, []),
+            ("MaybeText", {"anyOf": [text, never]}, rejects),
+            ("MaybeText", {"anyOf": [text, {"type": "null", "const": 1}]}, rejects),
+            ("MaybeText", {"anyOf": [text, {"type": "null", "const": None}]}, []),
+            ("MaybeText", {"anyOf": [text, {"type": "null", "enum": [None]}]}, []),
+        ):
+            with self.subTest(struct=struct, value=value):
+                self.assertEqual(self.differences(struct, value), found)
         # An option that is itself a oneOf is one option, and none of its own.
         nested = {"oneOf": [{"oneOf": [text, {"type": "integer"}]}, null]}
         self.assertEqual(
@@ -666,6 +683,34 @@ struct Any:
         ):
             with self.subTest(struct=struct, value=value):
                 self.assertEqual(self.differences(struct, value), found)
+
+    def test_a_union_beside_a_reference_to_a_union_stops_the_comparison(self) -> None:
+        text, null = {"type": "string"}, {"type": "null"}
+        several = [{"type": "integer"}, {"type": "boolean"}]
+        for key in ("anyOf", "oneOf"):
+            with (
+                self.subTest(key=key),
+                self.assertRaises(compare.CompareError) as caught,
+            ):
+                self.differences(
+                    "Text", {"$ref": "#/properties/other", key: [text]}, {key: several}
+                )
+            self.assertEqual(
+                str(caught.exception),
+                f"m.py#S holds the key {key} beside its reference to "
+                "#/properties/other, which holds that key too; the comparison cannot "
+                "read the two together",
+            )
+        # Two unions of two kinds stay both, and a key that is no union holds for
+        # the option of the union that the reference points to.
+        value = {"$ref": "#/properties/other", "oneOf": [text]}
+        (found,) = self.differences("Text", value, {"anyOf": several})
+        self.assertIn("no rule compares this field with a schema of several", found)
+        value = {"$ref": "#/properties/other", "maxLength": 5}
+        self.assertEqual(
+            self.differences("MaybeText", value, {"anyOf": [text, null]}),
+            ["the schema allows at most 5 characters; the field has no limit"],
+        )
 
     def test_a_type_that_lists_several_types(self) -> None:
         def differs(shown: str, name: str) -> list[str]:

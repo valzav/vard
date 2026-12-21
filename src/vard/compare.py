@@ -324,7 +324,16 @@ class _Document:
         if not isinstance(target, dict):
             raise CompareError(f"{self.name} refers to {ref}, which is no schema")
         resolved = self.resolve(target, (*seen, ref))
-        return _both(resolved, {k: v for k, v in schema.items() if k != "$ref"})
+        beside = {k: v for k, v in schema.items() if k != "$ref"}
+        for key in ("anyOf", "oneOf"):
+            # Both hold for the value, and one would take the place of the other.
+            if key in resolved and key in beside:
+                raise CompareError(
+                    f"{self.name} holds the key {key} beside its reference to {ref}, "
+                    "which holds that key too; the comparison cannot read the two "
+                    "together"
+                )
+        return _both(resolved, beside)
 
     def unwrap(self, schema: dict) -> tuple[dict, bool]:
         """A property's schema, its `$ref` followed, without its null option, and
@@ -400,18 +409,20 @@ def _unwrap(schema: dict) -> tuple[dict, bool]:
     """A property's schema without its null option, and whether it accepts null. A
     key beside the options, such as a `maxLength` beside a `$ref`, holds for the
     option that is left, and a null option accepts null only when the keys beside the
-    options do. A `oneOf` with two null options accepts no null. A `type` that lists
-    one type is that type."""
+    options do, and an `enum` or a `const` of its own does: a null option that keeps
+    null out accepts no value, and is no option. A `oneOf` with two options that
+    accept null accepts no null. A `type` that lists one type is that type."""
     for key in ("anyOf", "oneOf"):
         options = schema.get(key)
         if isinstance(options, list):
-            rest = [
-                o
-                for o in options
-                if not (isinstance(o, dict) and o.get("type") == "null")
-            ]
+            rest, nulls = [], 0
+            for option in options:
+                if isinstance(option, dict) and option.get("type") == "null":
+                    own = {k: v for k, v in option.items() if k != "type"}
+                    nulls += _admits_null(own)
+                else:
+                    rest.append(option)
             beside = {k: v for k, v in schema.items() if k != key}
-            nulls = len(options) - len(rest)
             nullable = (nulls == 1 if key == "oneOf" else nulls > 0) and _admits_null(
                 beside
             )
