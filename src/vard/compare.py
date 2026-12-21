@@ -342,12 +342,14 @@ class _Document:
         return self.resolve(found), nullable
 
     def options(self, options: list, key: str, seen: tuple[str, ...] = ()) -> list:
-        """The options of a union, each `$ref` followed, with an option that is itself
-        a union of the same kind spread into its options, each under the keys beside
-        them. An option that refers back to a union being spread adds nothing to it,
-        as `SelfString = str | SelfString` accepts only texts. One option twice is one
-        option in an `anyOf`. A `oneOf` accepts no value of an option that it holds
-        twice, which no field states, so it stops the comparison."""
+        """The options of a union, each `$ref` followed. In an `anyOf`, an option
+        that is itself an `anyOf` is spread into its options, each under the keys
+        beside them, an option that refers back to a union being spread adds nothing
+        to it, as `SelfString = str | SelfString` accepts only texts, and one option
+        twice is one option. A `oneOf` keeps its options as they are, because a value
+        of two of them is none of its values: an option that is itself a `oneOf` is
+        one option, and an option that it holds twice accepts no value, which no
+        field states, so it stops the comparison."""
         found = []
         for option in options:
             if not isinstance(option, dict):
@@ -357,7 +359,7 @@ class _Document:
             if isinstance(ref, str) and ref in seen:
                 continue
             option = self.resolve(option)
-            inner = option.get(key)
+            inner = option.get(key) if key == "anyOf" else None
             if isinstance(inner, list):
                 beside = {k: v for k, v in option.items() if k != key}
                 within = (*seen, ref) if isinstance(ref, str) else seen
@@ -398,7 +400,8 @@ def _unwrap(schema: dict) -> tuple[dict, bool]:
     """A property's schema without its null option, and whether it accepts null. A
     key beside the options, such as a `maxLength` beside a `$ref`, holds for the
     option that is left, and a null option accepts null only when the keys beside the
-    options do. A `type` that lists one type is that type."""
+    options do. A `oneOf` with two null options accepts no null. A `type` that lists
+    one type is that type."""
     for key in ("anyOf", "oneOf"):
         options = schema.get(key)
         if isinstance(options, list):
@@ -408,7 +411,10 @@ def _unwrap(schema: dict) -> tuple[dict, bool]:
                 if not (isinstance(o, dict) and o.get("type") == "null")
             ]
             beside = {k: v for k, v in schema.items() if k != key}
-            nullable = len(rest) < len(options) and _admits_null(beside)
+            nulls = len(options) - len(rest)
+            nullable = (nulls == 1 if key == "oneOf" else nulls > 0) and _admits_null(
+                beside
+            )
             beside = _one_type(beside)[0]
             if len(rest) == 1 and isinstance(rest[0], dict):
                 return _both(rest[0], beside), nullable
@@ -446,10 +452,12 @@ _TIGHTER = {"maxLength": min, "maxItems": min, "minLength": max, "minItems": max
 
 
 def _both(schema: dict, beside: dict) -> dict:
-    """schema with the keys beside it, which apply to the same value: a limit of both
-    is the stricter one, a pattern of both keeps both patterns, and the values of
-    both are those that both accept."""
+    """schema with the keys beside it, which apply to the same value: a type of both
+    is a type that both accept, a limit of both is the stricter one, a pattern of
+    both keeps both patterns, and the values of both are those that both accept."""
     found = {**schema, **beside}
+    if "type" in schema and "type" in beside:
+        found["type"] = _common_types(schema["type"], beside["type"])
     for key, stricter in _TIGHTER.items():
         a, b = schema.get(key), beside.get(key)
         if isinstance(a, int) and isinstance(b, int):
@@ -463,6 +471,26 @@ def _both(schema: dict, beside: dict) -> dict:
     if "const" in schema and "const" in beside and schema["const"] != beside["const"]:
         found["enum"] = []
     return found
+
+
+def _common_types(a: object, b: object) -> object:
+    """The types that two `type` keys both accept: one type, or a list of them, which
+    is empty when no value has a type of both. An integer is a number."""
+    first = a if isinstance(a, list) else [a]
+    second = b if isinstance(b, list) else [b]
+
+    def within(kind: object, types: list) -> bool:
+        return kind in types or (kind == "integer" and "number" in types)
+
+    found = [kind for kind in first if within(kind, second)]
+    found += [kind for kind in second if within(kind, first) and kind not in found]
+    return found[0] if len(found) == 1 else found
+
+
+def _several(schema: dict) -> bool:
+    """Whether a schema still holds a union: more options are left than one beside
+    null, or an option of a `oneOf` is itself a union."""
+    return "anyOf" in schema or "oneOf" in schema
 
 
 def _patterns(pattern: object) -> list:
@@ -818,6 +846,11 @@ class _Fields:
         t, obj = _named(self.c, t)
         kind = schema.get("type")
         shown = json.dumps(schema, sort_keys=True)
+        if t.name != "json" and _several(schema):
+            # A key beside the options, such as a `type`, does not say what they accept.
+            return (
+                f"no rule compares this field with a schema of several options: {shown}"
+            )
         if isinstance(obj, m.Enum):
             return _enum_problem(obj, schema)
         if isinstance(obj, m.Shape):

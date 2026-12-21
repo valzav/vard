@@ -91,7 +91,7 @@ def publish(made: Generated, moved: Callable[[str, str], None]) -> None:
     listing = os.path.join(made.folder, LISTING)
     for given in made.files:
         # The list is written last, over a file that the run wrote under its path.
-        if os.path.realpath(made.path(given)) == os.path.realpath(listing):
+        if _same_file(made.path(given), listing):
             raise Unwritten(
                 made.path(given),
                 f"plugin {made.plugin} writes this file, and Vard keeps the list of "
@@ -118,6 +118,32 @@ def publish(made: Generated, moved: Callable[[str, str], None]) -> None:
     for given, text in made.files.items():
         _write(made.path(given), text)
     _record(listing, {**listed, made.plugin: sorted(made.files)})
+
+
+def _same_file(path: str, listing: str) -> bool:
+    """Whether a path of a generator is the file of the list: one path after the
+    system has read their `..` and their links, one file under two names, or, while
+    the list is not written yet, a spelling of its name that the file system of its
+    folder does not tell from it, as `Vard.Generated.json` is on a system that does
+    not tell `a.txt` from `A.txt`."""
+    real, kept = os.path.realpath(path), os.path.realpath(listing)
+    if real == kept:
+        return True
+    with contextlib.suppress(OSError):
+        return os.path.samefile(path, listing)
+    # One of the two is not there, so the system cannot be asked about them. It can
+    # be asked about the folders, and about two spellings of the project's file.
+    home = os.path.dirname(kept)
+    entry = os.path.join(home, project.PROJECT_FILE)
+    with contextlib.suppress(OSError):
+        return (
+            os.path.basename(real).casefold() == os.path.basename(kept).casefold()
+            and os.path.samefile(os.path.dirname(real), home)
+            and os.path.samefile(
+                entry, os.path.join(home, project.PROJECT_FILE.swapcase())
+            )
+        )
+    return False
 
 
 def _listed(listing: str) -> dict[str, list[str]]:

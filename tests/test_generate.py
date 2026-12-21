@@ -514,16 +514,18 @@ class EarlierRuns(Case):
         )
         self.assertEqual(self.listed(), {"lister": ["a.txt", "c.txt"]})
 
-    def test_a_generator_cannot_write_the_file_of_the_list(self):
-        def message(path: str) -> str:
-            return (
-                f"vard: {path}: plugin lister writes this file, and Vard keeps the "
-                "list of the generated files in it; nothing was written\n"
-            )
+    def no_list(self, path: str) -> tuple[int, str]:
+        """What a run answers whose generator gives the path of the list."""
+        message = (
+            f"vard: {path}: plugin lister writes this file, and Vard keeps the list "
+            "of the generated files in it; nothing was written\n"
+        )
+        return 2, message
 
+    def test_a_generator_cannot_write_the_file_of_the_list(self):
         # A first run, which has no list yet, writes neither file.
         self.settings("a.txt", "vard.generated.json")
-        self.assertEqual(self.generate("lister"), (2, message("vard.generated.json")))
+        self.assertEqual(self.generate("lister"), self.no_list("vard.generated.json"))
         self.assertEqual(self.tree(), [])
         self.settings("a.txt", "b.txt")
         self.assertEqual(self.generate("lister"), (0, ""))
@@ -532,9 +534,31 @@ class EarlierRuns(Case):
         for path in ("vard.generated.json", "deep/../vard.generated.json"):
             with self.subTest(path=path):
                 self.settings("a.txt", "c.txt", path)
-                self.assertEqual(self.generate("lister"), (2, message(path)))
+                self.assertEqual(self.generate("lister"), self.no_list(path))
                 self.assertEqual(self.tree(), ["a.txt", "b.txt", "vard.generated.json"])
                 self.assertEqual(Path("vard.generated.json").read_bytes(), before)
+
+    def test_another_spelling_of_the_list_is_the_list_where_the_system_says_so(self):
+        spelled = "Vard.Generated.JSON"
+        self.settings("a.txt", spelled)
+        # Whether this file system takes two spellings of a name for one file.
+        if not os.path.exists("VARD.TOML"):
+            self.assertEqual(self.generate("lister"), (0, ""))
+            self.assertEqual(
+                self.tree(), sorted([spelled, "a.txt", "vard.generated.json"])
+            )
+            self.assertEqual(Path(spelled).read_text(), spelled + "\n")
+            return
+        # A first run has no list to ask the system about.
+        self.assertEqual(self.generate("lister"), self.no_list(spelled))
+        self.assertEqual(self.tree(), [])
+        self.settings("a.txt", "b.txt")
+        self.assertEqual(self.generate("lister"), (0, ""))
+        before = Path("vard.generated.json").read_bytes()
+        self.settings("a.txt", spelled)
+        self.assertEqual(self.generate("lister"), self.no_list(spelled))
+        self.assertEqual(self.tree(), ["a.txt", "b.txt", "vard.generated.json"])
+        self.assertEqual(Path("vard.generated.json").read_bytes(), before)
 
     def test_a_listed_file_that_is_gone_is_forgotten(self):
         self.settings("a.txt", "b.txt", "c.txt")

@@ -516,6 +516,15 @@ struct Kinded:
 
 struct MaybeKinded:
     value: Kind?
+
+struct Count:
+    value: int
+
+struct Texts:
+    value: list[text]
+
+struct Any:
+    value: json
 """
 
     def setUp(self) -> None:
@@ -580,6 +589,80 @@ struct MaybeKinded:
             ("Text", {"const": "only", "anyOf": [text, null]}, []),
             ("Text", {"const": None, "anyOf": [text, null]}, [accepts]),
             ("MaybeText", {"default": None, "anyOf": [text, null]}, []),
+        ):
+            with self.subTest(struct=struct, value=value):
+                self.assertEqual(self.differences(struct, value), found)
+
+    def test_a_one_of_keeps_its_options_as_they_stand(self) -> None:
+        text, null = {"type": "string"}, {"type": "null"}
+        noted = {"type": "null", "description": "none"}
+        rejects = ["the schema rejects null; the field may be absent"]
+        # A null that two options accept is no value of the oneOf.
+        self.assertEqual(
+            self.differences("MaybeText", {"oneOf": [text, null, noted]}), rejects
+        )
+        self.assertEqual(self.differences("Text", {"oneOf": [text, null, noted]}), [])
+        self.assertEqual(
+            self.differences("MaybeText", {"anyOf": [text, null, noted]}), []
+        )
+        # An option that is itself a oneOf is one option, and none of its own.
+        nested = {"oneOf": [{"oneOf": [text, {"type": "integer"}]}, null]}
+        self.assertEqual(
+            self.differences("MaybeText", nested), [self.several(nested, 1)]
+        )
+
+    def several(self, value: dict, left: int | None = None) -> str:
+        """The difference of a field from a schema of several options: the schema
+        without its null option, which is the last one when left options are given."""
+        if left is not None:
+            (key,) = (k for k in ("anyOf", "oneOf") if k in value)
+            (option,) = value[key][:left]
+            value = {**option, **{k: v for k, v in value.items() if k != key}}
+        shown = json.dumps(value, sort_keys=True)
+        return f"no rule compares this field with a schema of several options: {shown}"
+
+    def test_a_union_of_several_options_is_not_read_through_a_key_beside_it(
+        self,
+    ) -> None:
+        text, integer = {"type": "string"}, {"type": "integer"}
+        for struct, value in (
+            ("Text", {"anyOf": [text, integer]}),
+            ("Text", {"type": "string", "anyOf": [text, integer]}),
+            # Every text fits both options, so the schema accepts no value.
+            ("Text", {"type": "string", "oneOf": [text, {**text, "title": "t"}]}),
+            (
+                "Text",
+                {"type": "string", "oneOf": [{"oneOf": [text, integer]}, integer]},
+            ),
+            ("Kinded", {"enum": ["a", "bb"], "type": "string", "anyOf": [{}, text]}),
+            ("Texts", {"type": "array", "items": text, "anyOf": [{}, text]}),
+        ):
+            with self.subTest(struct=struct, value=value):
+                self.assertEqual(self.differences(struct, value), [self.several(value)])
+        # A json field takes a value of any form.
+        self.assertEqual(self.differences("Any", {"anyOf": [text, integer]}), [])
+
+    def test_two_types_of_one_value_are_the_types_that_both_accept(self) -> None:
+        null, integer = {"type": "null"}, {"type": "integer"}
+
+        def differs(shown: str, name: str) -> list[str]:
+            return [f"the schema is {shown}; the field's type is {name}"]
+
+        for struct, value, found in (
+            # No text is an integer, so the schema accepts no value.
+            (
+                "Text",
+                {"type": "string", "anyOf": [integer, null]},
+                differs('{"type": []}', "text"),
+            ),
+            ("Count", {"type": "number", "anyOf": [integer, null]}, []),
+            ("Count", {"type": "integer", "anyOf": [{"type": "number"}, null]}, []),
+            ("Count", {"type": ["integer", "string"], "anyOf": [integer, null]}, []),
+            (
+                "Text",
+                {"$ref": "#/properties/other", "type": "integer"},
+                differs('{"type": []}', "text"),
+            ),
         ):
             with self.subTest(struct=struct, value=value):
                 self.assertEqual(self.differences(struct, value), found)
