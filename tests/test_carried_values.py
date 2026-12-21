@@ -8,6 +8,7 @@ from pathlib import Path
 from test_project import ProjectCase
 
 from vard import application
+from vard.plugin import Problem, Project
 from vard.schema import Schema
 from vard.step import Steps
 
@@ -324,6 +325,18 @@ class Probes(ProjectCase):
             with self.subTest(message):
                 said = self.check(PROBE.replace(*change).replace("@LINE@", "true"))
                 self.assertIn(message, said)
+
+    def test_a_plugin_gets_a_problem_for_a_list_of_lists_of_such_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "m.vard"
+            path.write_text(
+                "describe Probe\n\nenum Plan:\n    free\n    paid:\n        n: int\n\n"
+                "entity Box:\n    id: int identity\n    v: list[list[Plan]]\n\n"
+                "state boxes: set[Box]\n"
+            )
+            found = Project(str(Path(tmp) / "vard.toml"), {}).model(str(path))
+            with self.assertRaisesRegex(Problem, "the enum Plan, with fields"):
+                found.type(found.states[0].fields[1])
 
 
 BRACED = """\

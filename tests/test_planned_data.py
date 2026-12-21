@@ -108,6 +108,27 @@ TAG = {"event": "tag", "args": {"item": 1, "label": "x"}, "actor": "user"}
 BUILT = {"state": {"items": ITEMS}, "attempt": RENAME}
 
 
+TABLES = {
+    "version": "7",
+    "dialect": "postgresql",
+    "tables": {
+        "public.items": {
+            "name": "items",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "type": "integer",
+                    "notNull": True,
+                    "identity": {"type": "always"},
+                },
+                "name": {"type": "text", "notNull": True},
+            },
+        }
+    },
+    "enums": {},
+}
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -310,6 +331,50 @@ class Snapshot(Case):
                 code, out = self.snapshot()
                 self.assertEqual(code, 2, out)
                 self.assertIn(word, out)
+
+
+class Compare(Case):
+    def compare(self) -> tuple[int, str]:
+        self.write("tables.json", TABLES)
+        self.write("map.toml", '[tables.Item]\ntable = "items"\n')
+        return self.run_vard(
+            "compare", "app.vard", "--tables", "tables.json", "--map", "map.toml"
+        )
+
+    def test_a_table_lacks_the_column_of_a_planned_field(self):
+        code, out = self.compare()
+        self.assertEqual(code, 0, out)
+        self.assertIn("differences: 0;", out)
+        # Without the mark, the missing column is a difference.
+        self.write("app.vard", WHOLE)
+        code, out = self.compare()
+        self.assertEqual(code, 1, out)
+        self.assertIn("color", out)
+
+    def test_a_built_model_that_vard_check_refuses_is_not_compared(self):
+        # The entity keeps no field in the built model, which `vard check` reports.
+        self.write(
+            "app.vard",
+            'describe Data\n\nentity E:\n    value: int\n        planned "P"\n\n'
+            "input I: E\n",
+        )
+        schema = {"type": "object", "properties": {}}
+        self.write("inputs.json", {"schema.py": {"I": schema}})
+        self.write("map.toml", '[[inputs]]\ninput = "I"\nschema = "schema.py#I"\n')
+        code, out = self.run_vard(
+            "compare", "app.vard", "--inputs", "inputs.json", "--map", "map.toml"
+        )
+        self.assertEqual(code, 2, out)
+        self.assertIn("entity E declares no fields", out)
+
+    def test_a_mapping_names_no_planned_entity(self):
+        self.write("tables.json", TABLES)
+        self.write("map.toml", '[tables.Tag]\ntable = "items"\n')
+        code, out = self.run_vard(
+            "compare", "app.vard", "--tables", "tables.json", "--map", "map.toml"
+        )
+        self.assertEqual(code, 2, out)
+        self.assertIn("sees no entity Tag", out)
 
 
 if __name__ == "__main__":

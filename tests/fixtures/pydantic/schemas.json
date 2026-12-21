@@ -1,0 +1,92 @@
+{
+  "app/models.py": {
+    "Mention": {
+      "$defs": {
+        "MentionKind": {
+          "enum": [
+            "person",
+            "place"
+          ],
+          "title": "MentionKind",
+          "type": "string"
+        },
+        "Span": {
+          "properties": {
+            "start": {
+              "title": "Start",
+              "type": "integer"
+            },
+            "end": {
+              "title": "End",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "title": "Span",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "surface_text": {
+          "maxLength": 200,
+          "title": "Surface Text",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MentionKind"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "surface_text",
+        "kind",
+        "span"
+      ],
+      "title": "Mention",
+      "type": "object"
+    },
+    "Span": {
+      "properties": {
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Span",
+      "type": "object"
+    }
+  }
+}

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fixtures import model_file
 
-from vard import app_snapshot, application, asked, db_snapshot
+from vard import app_snapshot, application, asked, compare, db_snapshot
 from vard.parse import CompileError
 from vard.prepared import Prepared
 from vard.schema import Schema
@@ -313,6 +313,82 @@ class Snapshot(unittest.TestCase):
     def test_a_database_object_has_no_snapshot_form(self):
         with self.assertRaises(SnapshotError):
             db_snapshot._value({"a": 1.5}, "state.x")
+
+
+SHOP = """\
+contract shop
+    actors: staff
+    default deny: denied
+
+codes:
+    denied blocked
+
+entity Order:
+    id: int identity
+    payload: json
+
+input OrderInput: Order[payload]
+"""
+
+
+class Comparing(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        path = Path(self.dir.name) / "shop.vard"
+        path.write_text(model_file(SHOP))
+        self.model = application.load(str(path))
+        self.assertEqual(application.check(self.model), [])
+
+    def column(self, kind: str) -> list[str]:
+        snapshot = {
+            "tables": {
+                "public.orders": {
+                    "name": "orders",
+                    "schema": "",
+                    "columns": {
+                        "id": {"name": "id", "type": "integer", "notNull": True},
+                        "payload": {"name": "payload", "type": kind, "notNull": True},
+                    },
+                }
+            },
+            "enums": {},
+        }
+        mapping = {"tables": {"Order": {"table": "orders"}}}
+        report = compare.compare(self.model, mapping, snapshot=snapshot)
+        return [f"{d.subject}.{d.name}: {d.message}" for d in report.differences]
+
+    def test_a_json_column_matches(self):
+        self.assertEqual(self.column("jsonb"), [])
+        self.assertEqual(self.column("json"), [])
+
+    def test_a_text_column_differs(self):
+        found = " ".join(self.column("text"))
+        self.assertIn("the column's type is text", found)
+
+    def schema(self, prop: dict) -> list[str]:
+        schemas = {
+            "src/o.ts": {
+                "orderCreate": {
+                    "type": "object",
+                    "properties": {"payload": prop},
+                    "required": ["payload"],
+                }
+            }
+        }
+        entry = {"schema": "src/o.ts#orderCreate", "input": "OrderInput"}
+        mapping = {"tables": {}, "inputs": [entry]}
+        report = compare.compare(self.model, mapping, schemas=schemas)
+        return [f"{d.subject}.{d.name}: {d.message}" for d in report.differences]
+
+    def test_an_object_or_untyped_schema_matches(self):
+        self.assertEqual(self.schema({"type": "object"}), [])
+        self.assertEqual(self.schema({}), [])
+
+    def test_a_string_schema_differs(self):
+        self.assertIn(
+            "the field's type is json", " ".join(self.schema({"type": "string"}))
+        )
 
 
 if __name__ == "__main__":

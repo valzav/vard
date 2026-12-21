@@ -633,9 +633,11 @@ class ProjectFiles(ProjectCase):
         self.assertEqual(code, 0, out)
         self.assertIn("problems: 0", out)
         # A command that follows imports ends on such a pair of files too.
-        code, out, err = self.run_in(files, ".", "requirements", "spec/a.vard")
-        self.assertEqual((code, err), (0, ""))
-        self.assertIn("Second", out)
+        for argv in (("requirements", "spec/a.vard"), ("graph",), ("cases",)):
+            with self.subTest(argv=argv):
+                code, out, err = self.run_in(files, ".", *argv)
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn("Second", out)
 
     def test_a_file_the_root_imports_belongs_to_the_root(self):
         code, out = self.check(

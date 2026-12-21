@@ -5,8 +5,8 @@ table names folders, usually other repositories, that an import reaches by the f
 part of its path, so that the location of a checkout stands in one place. Its
 `[project]` table names the notation that the project's files are written in, the root
 file, and the files of the project's specification.
-Its `[drive]` table holds settings of a command that another package adds (vard.command),
-which reads and checks them: Vard does not.
+Its `[drive]` table names what `vard drive` runs the project's implementation with.
+`vard drive` reads and checks the table (vard.settings), and no other command does.
 Its `[plugins]` table names the plugins that the project turns on, each with its
 settings. A plugin that gives a source adds it to the project's sources, under the
 plugin's name (vard.installed).

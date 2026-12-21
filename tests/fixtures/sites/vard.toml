@@ -2,3 +2,16 @@
 notation = 1
 roots = ["specs/sites.vard", "specs/notes.vard"]
 files = ["specs/*.vard"]
+
+[drive]
+read = ["python3", "drive/sites.py", "read"]
+load = ["python3", "drive/sites.py", "load"]
+send = ["python3", "drive/sites.py", "send"]
+perform = ["python3", "drive/sites.py", "perform"]
+
+[drive.codes]
+not_permitted = "FORBIDDEN"
+site_on_list = "EXISTS"
+site_unnamed = "UNNAMED"
+note_on_list = "EXISTS"
+note_missing = "MISSING"

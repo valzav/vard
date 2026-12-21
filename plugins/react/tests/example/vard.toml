@@ -1,0 +1,12 @@
+[project]
+notation = 1
+roots = ["installation.vard"]
+files = ["installation.vard", "installation_ui.vard"]
+
+[plugins.webui]
+
+[plugins.react]
+out = "generated"
+parts = "@/parts"
+actions = "@/actions"
+connection = "@/connection"

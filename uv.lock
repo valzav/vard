@@ -1,10 +1,12 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 
 [manifest]
 members = [
     "vard",
+    "vard-react",
+    "vard-tables",
     "vard-webui",
 ]
 
@@ -177,6 +179,8 @@ dev = [
     { name = "pyright" },
     { name = "ruff" },
     { name = "tree-sitter" },
+    { name = "vard-react" },
+    { name = "vard-tables" },
     { name = "vard-webui" },
 ]
 
@@ -191,8 +195,32 @@ dev = [
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "ruff", specifier = ">=0.17.3" },
     { name = "tree-sitter", specifier = ">=0.26.1" },
+    { name = "vard-react", editable = "plugins/react" },
+    { name = "vard-tables", editable = "plugins/tables" },
     { name = "vard-webui", editable = "plugins/webui" },
 ]
+
+[[package]]
+name = "vard-react"
+version = "0.1.0"
+source = { editable = "plugins/react" }
+dependencies = [
+    { name = "vard" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "vard", editable = "." }]
+
+[[package]]
+name = "vard-tables"
+version = "0.1.0"
+source = { editable = "plugins/tables" }
+dependencies = [
+    { name = "vard" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "vard", editable = "." }]
 
 [[package]]
 name = "vard-webui"

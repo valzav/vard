@@ -12,7 +12,7 @@ from pathlib import Path
 
 from test_project import ProjectCase
 
-from vard import application, asked, project, project_check
+from vard import application, asked, host, project, project_check
 from vard.notation import NOTATION
 from vard.parse import CompileError
 from vard.prepared import Prepared
@@ -30,6 +30,12 @@ STOP = (
     "name through too many others, the rules of a structure read host values of "
     "other structures through too many others, or a line nests too deep"
 )
+READ = (
+    f"reading it passes Python's limit of {SIZE} nested calls: a line reads a `let` "
+    "name through too many others, or nests too deep"
+)
+
+
 EVENT = """\
 describe Probe
 contract probe
@@ -234,3 +240,23 @@ class LetChains(ProjectCase):
                 _, said = self.asks(files, "probe.vard", event, transition)
                 self.assertNotIn("nested calls", said)
                 self.assertNotIn("lower", said)
+
+    def test_a_host_reads_a_check_that_passes_the_limit_as_a_problem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp, "probe.vard"))
+            Path(path).write_text("describe Probe\n" + chain(SIZE))
+            with self.assertRaises(host.Unchecked) as unchecked:
+                host.read(path)
+        found = [(p.line, p.message) for p in unchecked.exception.problems]
+        self.assertEqual(found, [(1, DEEP.split(":1: ")[1])])
+
+    def test_a_host_reads_an_event_that_passes_the_limit_as_a_problem(self):
+        # The file checks, and `vard check` lists the event with the events that do not
+        # lower.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp, "probe.vard"))
+            Path(path).write_text(EVENT.replace("LIMIT", "1") + along(SIZE))
+            with self.assertRaises(host.Unchecked) as unchecked:
+                host.read(path)
+        found = [(p.file, p.line, p.message) for p in unchecked.exception.problems]
+        self.assertEqual(found, [(path, 15, f"event go: {READ}")])

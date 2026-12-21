@@ -1,7 +1,7 @@
 # The sites of a workspace: the model of a small project whose interface has a form that
 # sends fields of its draft, and a row that opens the page of a site, whose notes
-# notes.vard states. tests/test_step.py runs the scenarios of the two files beside this
-# one and compares the state after each attempt.
+# notes.vard states. `vard drive --cases` runs the cases of the interface through
+# drive/sites.py, and tests/test_step.py runs the scenarios of the two files beside this one.
 
 describe Sites
     > The sites of a workspace, which an editor adds.

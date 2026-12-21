@@ -584,7 +584,7 @@ state orders: set[Order]
             o.product in products
 ```
 
-`state NAME: set[T]` owns the records of an entity, keyed by identity, as a database table is. A state is a set: `vard check` refuses a `list[T]` state, as no rule says where a record that a keyed line `after.s[k] == ...` adds stands in a list. A snapshot and a program know a state by its name alone ([cli.md](cli.md#application-snapshots)), so `vard check` refuses two states of one name that the specification holds ([§10.5](#105-specification-and-requirements)), in one file or in two. `s[id]` looks a record up by identity. Inside an event, a state is written `before.s` or `after.s`: a state named alone is an error in the refinements of the event's parameters, `returns:`, `let`, `requires:`, `ensures:`, and `effects:`. A state that a file reads qualified, as `Data.items` ([§10.2](#102-imports)), is written `before.Data.items` or `after.Data.items` there. Outside events, an invariant, a top-level `let`, and an interface name a state alone, and have no `before` or `after`. An invariant reads the state that it checks, and a top-level `let` that an event reads reads the state before the event. The lines of `transition:` write `before.s` and `after.s`, as an event does. A scenario's `given` and `refused` lines may name a state alone or write `before.s` ([§11](#11-scenarios)).
+`state NAME: set[T]` owns the records of an entity, keyed by identity, as a database table is; the plugin `tables` writes that table for PostgreSQL ([plugins/tables](../plugins/tables/README.md)). A state is a set: `vard check` refuses a `list[T]` state, as no rule says where a record that a keyed line `after.s[k] == ...` adds stands in a list. A snapshot and a program know a state by its name alone ([cli.md](cli.md#application-snapshots)), so `vard check` refuses two states of one name that the specification holds ([§10.5](#105-specification-and-requirements)), in one file or in two. `s[id]` looks a record up by identity. Inside an event, a state is written `before.s` or `after.s`: a state named alone is an error in the refinements of the event's parameters, `returns:`, `let`, `requires:`, `ensures:`, and `effects:`. A state that a file reads qualified, as `Data.items` ([§10.2](#102-imports)), is written `before.Data.items` or `after.Data.items` there. Outside events, an invariant, a top-level `let`, and an interface name a state alone, and have no `before` or `after`. An invariant reads the state that it checks, and a top-level `let` that an event reads reads the state before the event. The lines of `transition:` write `before.s` and `after.s`, as an event does. A scenario's `given` and `refused` lines may name a state alone or write `before.s` ([§11](#11-scenarios)).
 
 `invariant:` under a state states conditions that hold before and after every transition: plain conditions, `when CONDITION:`, and `all x in SET [where FILTER]:` blocks. A line may end with `else CODE`, and an `all` block may take `else CODE` at its level; a line takes its own code, else the code of the `all` around it. Without a code, a broken line is an implementation mismatch. With one, the code is what the host reports when data it loads from outside breaks the line.
 
@@ -1230,7 +1230,7 @@ describe Warehouse:
 - A specialization stands where its base stands, and states no place of its own.
 - Only the declaration of a description or of an entry holds its element. A file declares no name that its chain has ([§10.1](#101-chains)), so a file that refines a model gives no element to a description or to a term of the model.
 - The first description of a file, which has no colon, takes no element. A term of it, which stands at the top of the file, takes one as any entry does.
-- These elements are no elements of an interface ([§8](#8-interfaces)). A line of such an element that writes an id and its text keeps the text as its own value, and gives the id no text ([§4.14](#414-display-labels)): an interface reads none from it, and it takes no part in the rule that an id has at most one text.
+- These elements are no elements of an interface ([§8](#8-interfaces)): `vard cases` and `vard graph` do not list them ([cli.md](cli.md#vard-cases)). A line of such an element that writes an id and its text keeps the text as its own value, and gives the id no text ([§4.14](#414-display-labels)): an interface reads none from it, and it takes no part in the rule that an id has at most one text.
 - A name that such an element reads brings nothing into a specification ([§10.5](#105-specification-and-requirements)): a state that only the element names is not in the snapshot or the frame of an event that reads the term.
 
 ## 8. Interfaces
@@ -1520,17 +1520,19 @@ files = ["spec/**/*.vard"]
 
 `notation`, `roots`, a list of at least one path, and `files`, a list of at least one pattern, are required, and `[project]` takes no other key. A root is the top of a specification. Most projects have one. A project names more than one when its files stand on more than one specification, as the screens of one application that send the events of two policies: each root is the top of a chain of its own. The notation number names a state of the language: a change of Vard raises it when the change makes a valid file invalid or changes what a valid file means. [The list of changes](../src/vard/notation.md) gives each number a section: what changed, and how to rewrite a file. Every command that reads a file under the project's `vard.toml`, a model's file or a contract's Markdown file, compares the two numbers. Equal numbers say nothing. A project without `notation`, or with a lower number, is one problem, at `vard.toml`, that prints the sections after the project's number. A higher number says that this Vard is older than the project's notation. The number is no compatibility: Vard reads only the notation it names, and the number buys a message that names the cause when a project and Vard part. A `vard.toml` without `[project]`, and a file with no `vard.toml` above it, need no number.
 
-`vard check` and `vard scenarios` without a file read this list ([cli.md](cli.md#vard-check)). Each listed file must reach one of the roots through `as`, or be printed by `vard requirements` for one of them; a check reports any other listed file, a root that has a parent, a missing root, and a pattern that finds no `.vard` file. When no listed file has a problem, the rules of descriptions run over the listed files as one model: a description's rule ranges over the elements and events of the files whose specification brings it, and a rule of a root reads the names of every listed file ([§9.5](#95-rules-over-events)).
+`vard check`, `vard scenarios`, and `vard drive` without a file, and `vard cases` and `vard graph`, read this list ([cli.md](cli.md#vard-check)). Each listed file must reach one of the roots through `as`, or be printed by `vard requirements` for one of them; a check reports any other listed file, a root that has a parent, a missing root, and a pattern that finds no `.vard` file. When no listed file has a problem, the rules of descriptions run over the listed files as one model: a description's rule ranges over the elements and events of the files whose specification brings it, and a rule of a root reads the names of every listed file ([§9.5](#95-rules-over-events)).
 
-`[drive]` holds settings of a command that another package adds to `vard` ([cli.md](cli.md#commands-of-other-packages)). No command of Vard reads the table or checks it.
+`[drive]` names what `vard drive` runs the project's implementation with: the state map, or in its place the project's command that reads the state, the project's command that loads a state, its command that sends an attempt, its command that performs a case of the interface, if it has one, the SQLite file that holds the state, if one does, and the implementation's text for a refusal code ([cli.md](cli.md#vard-drive)). `vard drive` checks the table, and no other command reads it.
 
-`[plugins]` names the plugins that the project turns on. A plugin is an installed package that gives Vard a source, which an import reaches by the plugin's name ([plugins.md](plugins.md)). Each plugin has a table of its own, which may be empty:
+`[plugins]` names the plugins that the project turns on. A plugin is an installed package that adds a generator to Vard, a source, or both ([plugins.md](plugins.md), [generators.md](generators.md)). `vard generate` runs the generator of a plugin that this table names ([cli.md](cli.md#vard-generate)), and an import reaches the source of one by the plugin's name. Each plugin has a table of its own, which holds the plugin's settings and may be empty; a plugin with a generator says which settings it takes, and it checks them when its generator runs:
 
 ```toml
-[plugins.webui]
+[plugins.tables]
+model = "spec/app.vard"
+out = "db/schema.sql"
 ```
 
-No command of Vard loads a plugin's code. A plugin's table changes how a file checks in one way: it adds the plugin's source, if the plugin gives one. The table may also hold settings for a command that another package adds, and Vard reads none of them.
+A path of a plugin's settings is relative to the folder of `vard.toml`. No other command loads a plugin's code. A plugin's table changes how a file checks in one way: it adds the plugin's source, if the plugin gives one.
 
 ### 10.5 Specification and requirements
 
@@ -1599,6 +1601,8 @@ A mark covers its declaration and what stands under it. The mark of an entity co
 
 **The built model.** The model without the declarations that a mark covers is the built model: what the implementation meets today. With a marked declaration go each scenario whose attempt names a marked event, the name of a marked event in `events:` of a contract's header, and the name of a marked declaration or of a marked rule in an import. The journeys go too: a journey takes no mark, and it may take a step that is planned ([§12](#12-journeys)). A file that then holds no scenario of an event loses its `given` lines outside the declarations too, which state the state of its scenarios and of its journeys alone ([§11](#11-scenarios)).
 
+`vard drive` runs a journey with a check against the implementation ([§12.3](#123-a-journey-that-runs)). For that run alone, the built model keeps each such journey that checks there, with the `given` lines outside the declarations of its file. A journey that reads a declaration that a mark covers, in a line of its own or in one of those `given` lines, does not check there: it stays out, and `vard drive` does not run it.
+
 The built model must check by itself. `vard check` checks the whole model, and then, when it finds no problem there, the built model. A problem of the built model starts with `this line is not planned, and without the planned declarations:`. So a declaration without a mark reads nothing that a mark covers:
 
 - an event without a mark reads no marked field or state, and takes no marked input;
@@ -1621,11 +1625,14 @@ Three consequences follow from the list of declarations that take the mark:
 **What the commands do.** Each command reads the model that its work needs:
 
 - `vard check` lists the marks of the files that it reads, and `vard requirements` prints a mark with its declaration ([cli.md](cli.md#vard-check)).
-- `vard scenarios` reads the whole model, as for a file without a mark: it runs the scenarios of a planned event and a journey with a step of one.
-- `vard snapshot` reads the built model: a state map gives no query of a planned state and no column of a planned field ([cli.md](cli.md#vard-snapshot)).
+- `vard scenarios`, `vard graph`, and `vard generate` read the whole model, as for a file without a mark: `vard scenarios` runs the scenarios of a planned event and a journey with a step of one, and `vard generate` gives a generator a planned declaration as any other.
+- `vard drive` runs a scenario of an event without a mark on the built model, so the implementation needs no planned state, field, or event. It runs a scenario of a planned event on the model of its item, the built model with what the marks of that item cover. A line of such a scenario that fails or cannot be checked is `planned` and passes the run, and one that passes fails the run. It runs a journey with a check on the built model, and gives a journey that reads a planned declaration the status `planned` without running it ([cli.md, Planned events](cli.md#planned-events)).
+- `vard cases` and `vard drive --cases` read the built model: a planned element is no element of the plan, and a planned event has no case. `vard drive --cases` runs a journey with a check as `vard drive` does, and a planned element performs no step of it.
+- `vard journeys` reads the whole model, and says which elements and which steps a mark covers.
+- `vard snapshot` and `vard compare` read the built model: a state map gives no query of a planned state and no column of a planned field, and a table or a schema has none ([cli.md](cli.md#vard-snapshot)).
 - `vard decide` and `vard verify` read a snapshot of an event of the built model against the built model, and one of a planned event against the model of its item. `vard decide --state` decides a state of the built model ([cli.md](cli.md#vard-decide)).
 
-**A mark that outlives its item.** The change that builds a declaration removes its mark. No command of Vard tells that a planned declaration is built and still marked: the list of `vard check` shows the marks that remain.
+**A mark that outlives its item.** The change that builds a declaration removes its mark. `vard drive` tells when a planned event is built and still marked: a line of its scenarios passes. Nothing tells it of a planned entity, field, state, element, or rule: the list of `vard check` shows the marks that remain.
 
 ## 11. Scenarios
 
@@ -1694,11 +1701,11 @@ scenario "The screens keep the interface rules":
 
 `then no findings` states that the rules report nothing on the model as written. `reports CODE if "OLD" becomes "NEW"` states that they report CODE when the text changes. OLD must occur exactly once in the files of the chain, outside the scenarios; the edit stays in memory, and the edited model must pass the checks of `vard check`.
 
-`vard check` reads the scenarios of the files it reads, and `vard scenarios` runs them ([cli.md](cli.md#vard-scenarios)). A Markdown scenario file, with TOML snapshots, runs the contract of a skill and supports mutation tests; [cli.md](cli.md#markdown-scenario-files) describes that form.
+`vard check` reads the scenarios of the files it reads, and `vard scenarios` runs them ([cli.md](cli.md#vard-scenarios)). `vard drive` runs each scenario of an event against the project's implementation ([cli.md](cli.md#vard-drive)). `vard cases` prints, for each element that sends an event, the case of each scenario of that event and the refused cases of that case, for a runner that performs them on the implemented interface ([cli.md](cli.md#vard-cases)). A `refused` line whose state the element cannot act on gives a case in which the interface shows the scenario's state ([cli.md](cli.md#cases)). `vard drive --cases` runs the cases that a state of a scenario leads to against the project's implementation, each through a command of the project that performs it on the interface ([cli.md](cli.md#the-cases-of-the-interface)), and then the journeys with a check, each step through that command ([§12.3](#123-a-journey-that-runs)). A Markdown scenario file, with TOML snapshots, runs the contract of a skill and supports mutation tests; [cli.md](cli.md#markdown-scenario-files) describes that form.
 
 ## 12. Journeys
 
-A `journey` declaration in a `.vard` file states the order in which one actor takes the steps of the product toward one outcome, with the steps that no interface of the project serves. It is a part of the specification, and it adds no obligation. A journey with a check runs against the model, which then admits each of its steps after the steps before it ([§12.3](#123-a-journey-that-runs)). A journey without a check is not run: Vard does not check that a step of it is admitted after the steps before it, so such a journey may state an order that the model refuses. A journey names an element of the interface only where its actor starts and where a block `at` places its steps, so that one journey can judge two interfaces of the same model. A journey usually stands in a file of its own, a child through `as` of the file of the screens, so that it reads the names of the model and of the interface:
+A `journey` declaration in a `.vard` file states the order in which one actor takes the steps of the product toward one outcome, with the steps that no interface of the project serves. It is a part of the specification, and it adds no obligation. A journey with a check runs against the model, which then admits each of its steps after the steps before it ([§12.3](#123-a-journey-that-runs)). A journey without a check is not run: Vard does not check that a step of it is admitted after the steps before it, so such a journey may state an order that the model refuses. A journey names an element of the interface only where its actor starts and where a block `at` places its steps, so that one journey can judge two interfaces of the same model. [vard journeys](cli.md#vard-journeys) prints, for each step, the element that performs it and the way of a person to that element. A journey usually stands in a file of its own, a child through `as` of the file of the screens, so that it reads the names of the model and of the interface:
 
 ```vard
 describe ShopJourneys as ShopScreens from "ui.vard"
@@ -1717,7 +1724,7 @@ journey "A new product takes its first order" by staff from ProductsPage:
 
 The heading names the journey's title, its actor, and, after `from`, the declared element where the actor starts, if the journey names one. `from` takes no arguments: a parameter of the element is the reader's to choose. Each step has the journey's actor, unless it ends with `by ACTOR`, as a step of another actor does. `>` lines stand before the steps.
 
-A journey may cite what it serves in its first lines, before the `>` lines. `story "ID"` names the story that the journey serves, and `milestone "MAP/ID"` names a milestone of a customer journey map. A journey has at most one line of each, and `story` stands before `milestone`. Several journeys may cite one story. Each text is not empty and inserts no value. Vard reads no file of stories and no map, so it checks nothing else of a text: both stand there for a person, or for a program that compares them with the stories and the maps of the project. `story` and `milestone` stay names everywhere else.
+A journey may cite what it serves in its first lines, before the `>` lines. `story "ID"` names the story that the journey serves, and `milestone "MAP/ID"` names a milestone of a customer journey map. A journey has at most one line of each, and `story` stands before `milestone`. Several journeys may cite one story. Each text is not empty and inserts no value. Vard reads no file of stories and no map, so it checks nothing else of a text: [vard journeys](cli.md#vard-journeys) prints both, for a program that compares them with the stories and the maps of the project. `story` and `milestone` stay names everywhere else.
 
 | Step | Meaning |
 |---|---|
@@ -1735,7 +1742,7 @@ A journey ends with the outcome that its title names, so its last step reaches t
 
 ### 12.1 The place of a step
 
-A step names what the actor does, and not where. Where two elements do what a step names, the step means the one that is nearest to where the step before left the actor. A block `at ELEMENT:` says where instead: the steps under it happen at the declared element that it names.
+A step names what the actor does, and not where. Where two elements do what a step names, [vard journeys](cli.md#the-way) takes the one that is nearest to where the step before left the actor. A block `at ELEMENT:` says where instead: the steps under it happen at the declared element that it names.
 
 ```vard
 describe ShopPlaces as ShopScreens from "ui.vard"
@@ -1842,6 +1849,8 @@ A journey has one of three results:
 - `not run`: the journey has no check, or one of its events has no state that the model can give. Such an event is one whose transition Vard cannot run yet ([§13](#13-what-vard-cannot-run-yet)), one with a defining line that reads the state after the event in what it states, or one that computes a field of the response that holds records or a list. A journey that is not run never counts as passed.
 
 A run of `vard scenarios` reads the model alone. It says that the model admits the steps in this order with these values, and nothing about the implementation or the interface.
+
+`vard drive` runs the same journeys against the implementation: one load of the state that the journey starts with, and then each `does` step of an event as one attempt on the state that the steps before left there ([cli.md, The steps of a journey](cli.md#the-steps-of-a-journey)). That run judges each transition by the model's rules and does not compare the checks, because the implementation may choose other values than the journey wrote. `vard drive --cases` runs them through the interface: the project's perform command performs each `does` step of an event through the element that the plan of `vard journeys` names for it on the built model, and a journey with a step that the interface cannot perform is not run ([cli.md, A journey through the interface](cli.md#a-journey-through-the-interface)).
 
 ## 13. What Vard cannot run yet
 

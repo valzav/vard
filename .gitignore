@@ -4,6 +4,12 @@ __pycache__/
 .local
 .venv/
 .diffmap/
+# `npm ci` installs the compiler and the types that the tests of vard-react compile
+# the generated code against.
+plugins/react/tests/typescript/node_modules/
+# `vard drive` writes the state of a fixture project here when a person runs it there.
+tests/fixtures/crm/drive/crm.db
+tests/fixtures/sites/drive/sites.json
 # Zed clones the grammar here and builds vard.wasm when it installs the dev extension.
 editors/zed/grammars/
 # The parser table, which the build of the package writes (hatch_build.py).

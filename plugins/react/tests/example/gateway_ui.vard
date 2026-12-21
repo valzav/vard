@@ -1,0 +1,9 @@
+describe GatewayUI as WebUI from "webui/web_ui.vard"
+    > The web UI of the gateway's administrator.
+
+# An element without a clause of its own for a refusal shows the refusal's message.
+on refused: notify refusal.message
+
+action activate(tenant: text?)
+    > Activates the deployed policy of the tenant, or without a tenant the deployed policy of the
+    > installation. Activating a policy is no event.

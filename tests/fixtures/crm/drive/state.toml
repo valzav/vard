@@ -1,0 +1,2 @@
+[states.customers]
+query = "select id, name, company, email, phone, stage from customers"

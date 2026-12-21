@@ -1,6 +1,7 @@
 """The command `vard`: `vard check`, `vard scenarios`, `vard decide`, `vard verify`,
-`vard snapshot`, `vard requirements`, and `vard docs`, and the commands that installed
-packages add (vard.command)."""
+`vard snapshot`, `vard drive`, `vard cases`, `vard journeys`, `vard generate`,
+`vard compare`, `vard requirements`, `vard graph`, and `vard docs`, and the commands that
+installed packages add (vard.command)."""
 
 from __future__ import annotations
 
@@ -14,14 +15,21 @@ from typing import Protocol
 
 from vard import (
     application,
+    cases,
     command,
+    compare,
     db_snapshot,
     decide,
     documents,
+    drive,
+    engine,
     grammar,
+    graph,
+    journeys,
     model_scenarios,
     notation,
     planned,
+    plugin,
     project,
     project_check,
     requirements,
@@ -163,11 +171,71 @@ def main(argv: list[str] | None = None) -> int:
         metavar="FILE",
         help="SQLite database file, opened read-only, in place of Postgres",
     )
+    drv = add_command(
+        "drive",
+        help="run a model's scenarios, and its journeys with a check, against the "
+        "project's implementation: exit 0 when each conforms, 1 when one does not, 2 "
+        "when one could not be checked",
+    )
+    drv.add_argument(
+        "file",
+        nargs="?",
+        help="a .vard file with scenarios or journeys; without one, the files with "
+        "either that [project] of vard.toml lists",
+    )
+    drv.add_argument(
+        "--cases",
+        action="store_true",
+        help="run the cases of the project's interface, each through its element, with "
+        "the perform command of [drive]",
+    )
+    cs = add_command(
+        "cases",
+        help="print the cases that the project's interface and scenarios state",
+    )
+    cs.add_argument("-o", "--output", help="write the plan here instead of stdout")
+    jo = add_command(
+        "journeys",
+        help="print the plan of each journey of the project against its interface",
+    )
+    jo.add_argument("-o", "--output", help="write the plan here instead of stdout")
+    gen = add_command(
+        "generate",
+        help="write the files of a plugin's generator for the project",
+    )
+    gen.add_argument("plugin", help="a plugin that [plugins] of vard.toml names")
+    cmp = add_command(
+        "compare",
+        help="compare an application model with database tables and input schemas",
+    )
+    cmp.add_argument("model", help=".vard application model file")
+    cmp.add_argument(
+        "--tables",
+        metavar="SNAPSHOT",
+        help="Drizzle snapshot JSON, from the meta folder of drizzle-kit's migrations",
+    )
+    cmp.add_argument(
+        "--inputs",
+        metavar="SCHEMAS",
+        help="JSON object: each module path to the JSON Schemas of its Zod inputs",
+    )
+    cmp.add_argument(
+        "--map",
+        required=True,
+        metavar="MAPPING",
+        help="TOML file that maps the model's entities and inputs to the tables and schemas",
+    )
     req = add_command(
         "requirements",
         help="print a file's requirements: its chain whole, then what it imports, reads, and names",
     )
     req.add_argument("model", help=".vard application model file")
+    gr = add_command(
+        "graph",
+        help="print the project's files, what they declare, and the references between "
+        "the declarations, as a graph that Graphify reads",
+    )
+    gr.add_argument("-o", "--output", help="write the graph here instead of stdout")
     add_command(
         "docs",
         help="print the path of each document of the installed Vard, such as the "
@@ -211,8 +279,20 @@ def main(argv: list[str] | None = None) -> int:
             return added.run(args)
         if own == "check":
             return _check(args.contract, args.compare, args.json)
+        if own == "compare":
+            return _compare(args.model, args.tables, args.inputs, args.map)
         if own == "requirements":
             return _requirements(args.model)
+        if own == "drive":
+            return _drive(args.file, args.cases)
+        if own == "cases":
+            return _cases(args.output)
+        if own == "journeys":
+            return _journeys(args.output)
+        if own == "graph":
+            return _graph(args.output)
+        if own == "generate":
+            return _generate(args.plugin)
         if own == "docs":
             return _docs()
         if own == "snapshot":
@@ -234,6 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     except (
         CompileError,
         scenarios.ScenarioError,
+        compare.CompareError,
         SnapshotError,
         grammar.TableError,
     ) as e:
@@ -673,6 +754,289 @@ def _scenarios(contract: str, scenario_file: str, mutate: bool) -> int:
     for line in survivors:
         print(f"      undetected: {line}")
     return 1 if survivors else 0
+
+
+def _compare(
+    model_file: str, tables: str | None, inputs: str | None, mapping: str
+) -> int:
+    """Exit 0 when the tables and schemas match the model, and 1 when they differ."""
+    if tables is None and inputs is None:
+        raise compare.CompareError("give --tables, --inputs, or both")
+    try:
+        # The tables and the schemas are those of the built model (§10.6).
+        model = planned.model_of(application.load(model_file))
+    except OSError as e:
+        raise compare.CompareError(f"cannot read {model_file}: {e.strerror}") from e
+    report = compare.compare(
+        model,
+        compare.load_mapping(mapping),
+        snapshot=compare.load_json(tables) if tables is not None else None,
+        schemas=compare.load_json(inputs) if inputs is not None else None,
+    )
+    for section in report.sections:
+        print(f"{section.subject}: {section.against}")
+        for d in section.differences:
+            print(f"   {d.name}: {d.message}")
+    print(
+        f"differences: {len(report.differences)}; "
+        f"columns out of scope: {report.out_of_scope}; "
+        f"properties out of scope: {report.properties_out_of_scope}"
+    )
+    return 1 if report.differences else 0
+
+
+def _cases(output: str | None) -> int:
+    """Print the plan of the project's interface cases: exit 2 when a file does not
+    check, and otherwise 0, also when the plan lists events or codes without a case."""
+    try:
+        found = cases.plan(project.listing_project())
+    except project_check.Unchecked as e:
+        for problem in e.problems:
+            print(f"vard: {problem}", file=sys.stderr)
+        return 2
+    text = json.dumps(found, indent=2, ensure_ascii=False) + "\n"
+    if output:
+        try:
+            Path(output).write_text(text)
+        except OSError as e:
+            print(f"vard: {output}: {e.strerror}", file=sys.stderr)
+            return 2
+    else:
+        sys.stdout.write(text)
+    listed = _without_a_case(found["uncovered"])
+    if listed:
+        print(f"vard: {listed}; `uncovered` gives each reason", file=sys.stderr)
+    return 0
+
+
+def _journeys(output: str | None) -> int:
+    """Print the plan of the project's journeys: exit 2 when a file does not check,
+    and otherwise 0, also when a step has no way."""
+    try:
+        found = journeys.plan(project.listing_project())
+    except project_check.Unchecked as e:
+        for problem in e.problems:
+            print(f"vard: {problem}", file=sys.stderr)
+        return 2
+    text = json.dumps(found, indent=2, ensure_ascii=False) + "\n"
+    if output:
+        try:
+            Path(output).write_text(text)
+        except OSError as e:
+            print(f"vard: {output}: {e.strerror}", file=sys.stderr)
+            return 2
+    else:
+        sys.stdout.write(text)
+    steps = [step for journey in found["journeys"] for step in journey["steps"]]
+    unserved = sum("unserved" in step for step in steps)
+    elsewhere = sum("elsewhere" in step for step in steps)
+    if unserved or elsewhere:
+        print(
+            f"vard: {unserved} of {len(steps)} steps without a way, "
+            f"{elsewhere} elsewhere; `unserved` gives each reason",
+            file=sys.stderr,
+        )
+    return 0
+
+
+def _graph(output: str | None) -> int:
+    """Print the graph of the project's files, what they declare, and the references
+    between the declarations: exit 2 when a file does not check, and otherwise 0."""
+    try:
+        found = graph.graph(project.listing_project())
+    except project_check.Unchecked as e:
+        for problem in e.problems:
+            print(f"vard: {problem}", file=sys.stderr)
+        return 2
+    text = json.dumps(found, indent=2, ensure_ascii=False) + "\n"
+    if not output:
+        sys.stdout.write(text)
+        return 0
+    try:
+        Path(output).write_text(text)
+    except OSError as e:
+        print(f"vard: {output}: {e.strerror}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _without_a_case(uncovered: list[dict]) -> str:
+    """How many events and codes a plan lists without a case, or an empty text."""
+    events = sum("code" not in entry for entry in uncovered)
+    codes = len(uncovered) - events
+    without = []
+    if events == 1:
+        without.append("1 event that an element sends has no case")
+    elif events:
+        without.append(f"{events} events that elements send have no case")
+    if codes == 1:
+        without.append("1 code has no refused case")
+    elif codes:
+        without.append(f"{codes} codes have no refused case")
+    return ", and ".join(without)
+
+
+def _generate(name: str) -> int:
+    """Write the files of a plugin's generator: exit 2, with no file written, when the
+    generator reports a place that it cannot read or map."""
+    try:
+        made = engine.generate(name)
+    except plugin.Problem as e:
+        print(f"vard: {e}", file=sys.stderr)
+        return 2
+    except plugin.Unmapped as e:
+        for problem in e.problems:
+            print(f"vard: {problem}", file=sys.stderr)
+        return 2
+
+    def moved(path: str, kept: str) -> None:
+        print(
+            f"vard: plugin {name} no longer writes {path}; moved it to {kept}",
+            file=sys.stderr,
+        )
+
+    try:
+        engine.publish(made, moved)
+    except engine.Unwritten as e:
+        print(f"vard: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _drive(path: str | None, cases_of_interface: bool = False) -> int:
+    """Run the scenarios and the journeys with a check of one .vard file, or of the
+    project's listed files, against the project's implementation: exit 0 when every
+    line passes, is known to fail, or is planned, 1 when one fails or passes
+    unexpectedly, and 2 when a file or a line could not be checked. A line of a journey
+    is a `does` step of an event, or the heading of a journey that is not run.
+    With `--cases`, run the cases of the project's interface in place of the scenarios'
+    lines."""
+    if cases_of_interface and path is not None:
+        print("vard: --cases runs the cases of the project, and takes no file")
+        return 2
+    if path is not None and not path.endswith(".vard"):
+        print(f"vard: {path} is not a .vard file")
+        return 2
+    run = None
+    try:
+        if cases_of_interface:
+            run = drive.run_cases(project.listing_project())
+            results = run.files
+        elif path is None:
+            results = drive.run_project(project.listing_project())
+        else:
+            results = [drive.run_file(path)]
+    except (CompileError, SnapshotError, grammar.TableError):
+        raise  # `main` reports these, with exit 2
+    # A crash would exit 1, which says that the implementation and the model differ.
+    except Exception as e:  # noqa: BLE001 - a run that fails must never pass
+        print(f"vard: could not check: {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+    passed, failed, not_run = (
+        model_scenarios.PASSED,
+        model_scenarios.FAILED,
+        model_scenarios.NOT_RUN,
+    )
+
+    def mark(scenario: drive.ScenarioResult | drive.JourneyResult) -> str:
+        """A scenario passes when each of its lines does, and so does a journey.
+        Otherwise a line that could not be checked outweighs one that failed or passed
+        unexpectedly, which outweighs one that is known to fail, which outweighs one
+        that is planned, and a scenario that was not run has none of them."""
+        found = {line.status for line in scenario.lines}
+        if found == {passed}:
+            return "PASS"
+        if drive.NOT_CHECKED in found:
+            return "ERROR"
+        if failed in found or drive.UNEXPECTED in found:
+            return "FAIL"
+        if drive.KNOWN in found:
+            return "KNOWN"
+        return "PLAN" if drive.PLANNED in found else "SKIP"
+
+    if run is not None:
+        for problem in run.problems:
+            print(f"vard: {problem}", file=sys.stderr)
+        if run.problems:
+            return 2
+    for r in results:
+        print(r.path)
+        for problem in r.problems:
+            print(f"   {problem}")
+        for s in r.scenarios:
+            print(f"{mark(s):<5}  {s.name}")
+            for line in s.lines:
+                if line.status != passed:
+                    if isinstance(line, drive.CaseResult):
+                        print(f"      {line.through}")
+                    print(f"      {r.path}:{line.line}: {line.text}")
+                    print(f"          {line.status}: {line.detail}")
+        for j in r.journeys:
+            print(f"{mark(j):<5}  {j.title}")
+            unpassed = [line for line in j.lines if line.status != passed]
+            cited = [
+                f'{word} "{text}"'
+                for word, text in (("story", j.story), ("milestone", j.milestone))
+                if text is not None
+            ]
+            if unpassed and cited:
+                print(f"      {', '.join(cited)}")
+            for line in unpassed:
+                if isinstance(line, drive.CaseResult) and line.through:
+                    print(f"      {line.through}")
+                print(f"      {r.path}:{line.line}: {line.text}")
+                print(f"          {line.status}: {line.detail}")
+    shown = (drive.KNOWN, drive.PLANNED, drive.UNEXPECTED, drive.NOT_CHECKED, not_run)
+
+    def counted(found: list, kind: str, unit: str) -> dict[str, int]:
+        """Print how many of these scenarios or journeys pass, and how many of their
+        lines have each status; give the count of each status."""
+        lines = [line for one in found for line in one.lines]
+        count = {
+            status: sum(line.status == status for line in lines)
+            for status in (passed, failed, *shown)
+        }
+        summary = (
+            f"{sum(mark(one) == 'PASS' for one in found)} of {len(found)} {kind} pass; "
+            f"{count[passed]} of {len(lines)} {unit} pass"
+        )
+        for status in shown:
+            if count[status]:
+                summary += f"; {count[status]} {status}"
+        print(summary)
+        return count
+
+    print()
+    scenarios_found = [s for r in results for s in r.scenarios]
+    journeys = [j for r in results for j in r.journeys]
+    counts = []
+    # A run that holds journeys and no scenario counts the journeys alone.
+    if scenarios_found or not journeys:
+        unit = "lines" if run is None else "cases"
+        counts.append(counted(scenarios_found, "scenarios", unit))
+    if journeys:
+        counts.append(counted(journeys, "journeys", "lines"))
+    if run is not None:
+        _print_unreached(run)
+    if any(r.problems for r in results) or any(c[drive.NOT_CHECKED] for c in counts):
+        return 2
+    return 1 if any(c[failed] or c[drive.UNEXPECTED] for c in counts) else 0
+
+
+def _print_unreached(run: drive.CasesRun) -> None:
+    """What a run of the interface's cases did not reach: the codes that no `refused`
+    line reaches through an element, and the plan's events and codes without a case.
+    Neither changes the exit code: the project decides by writing a line or not."""
+    if run.unreached:
+        print("\nCodes that no `refused` line reaches through the element:")
+        for entry in run.unreached:
+            print(
+                f"   {entry.place}: {entry.element}, {entry.slot} {entry.event}: "
+                f"{', '.join(entry.codes)}"
+            )
+    listed = _without_a_case(run.uncovered)
+    if listed:
+        print(f"\n{listed}; `vard cases` gives each reason")
 
 
 if __name__ == "__main__":

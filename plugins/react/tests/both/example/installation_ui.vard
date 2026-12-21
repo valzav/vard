@@ -1,0 +1,44 @@
+from "admin_ui.vard" import app, page, link, section, table, form, field, button, notify, open, activate
+from "registry_ui.vard" import TenantPage
+
+describe InstallationScreens as Installation from "installation.vard"
+    > The screens of the installation for the gateway's administrator, tied to the events they
+    > send.
+
+input TenantInput: Tenant[tenant]
+
+app AdminApp "Gateway":
+    home: TenantsPage
+    menu:
+        link "Tenants", to TenantsPage
+
+page TenantsPage:
+    path: "/"
+    title: "Tenants"
+    intro: "A tenant owns its services, people, agents, and policy."
+    TenantsTable
+    section "The installation's policy":
+        button "Activate the deployed policy":
+            on_click: activate(absent)
+            confirm:
+                title: "Activate the installation's policy?"
+                text: "The gateway checks every later change of the installation against it."
+                accept: "Activate"
+
+table TenantsTable:
+    rows: tenants
+    columns: tenant
+    order: tenant
+    toolbar: button "Add tenant", on_click open AddTenantForm
+    row_buttons: button "Open", on_click open TenantPage(row.tenant)
+    empty: "No tenants yet."
+    failed: "Failed to load the tenants."
+
+form AddTenantForm:
+    input: TenantInput
+    title: "Add tenant"
+    dialog: true
+    field tenant, help tenant_help "The first part of the tenant's address."
+    submit: "Add"
+    sends: add_tenant(draft.tenant)
+    on success: notify "Tenant added"

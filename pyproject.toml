@@ -45,6 +45,8 @@ artifacts = ["src/vard/vard.table"]
 [tool.hatch.build.targets.wheel.force-include]
 "docs/agent-guide.md" = "vard/docs/agent-guide.md"
 "docs/cli.md" = "vard/docs/cli.md"
+"docs/generators.md" = "vard/docs/generators.md"
+"docs/host.md" = "vard/docs/host.md"
 "docs/language-reference.md" = "vard/docs/language-reference.md"
 "docs/plugins.md" = "vard/docs/plugins.md"
 
@@ -64,10 +66,14 @@ cache-keys = [{ file = "pyproject.toml" }, { file = "hatch_build.py" }, { file =
 members = ["plugins/*"]
 
 [tool.uv.sources]
+vard-react = { workspace = true }
+vard-tables = { workspace = true }
 vard-webui = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "vard-react",
+    "vard-tables",
     "vard-webui",
     "pyright>=1.1.414",
     "ruff>=0.17.3",

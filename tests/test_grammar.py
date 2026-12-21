@@ -186,6 +186,12 @@ class Reported(unittest.TestCase):
         self.assertIn("this installation of Vard holds no parser table", err)
         self.assertNotIn("TableError", err)
 
+    def test_drive_does_not_pass(self):
+        code, _, err = self.run_with(None, "drive", "{model}")
+        self.assertEqual(code, 2)
+        self.assertIn("this installation of Vard holds no parser table", err)
+        self.assertNotIn("TableError", err)
+
 
 if __name__ == "__main__":
     unittest.main()

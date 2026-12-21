@@ -1,0 +1,12 @@
+[project]
+notation = 1
+roots = ["registry.vard"]
+files = ["registry.vard", "registry_ui.vard"]
+
+[plugins.webui]
+
+[plugins.react]
+out = "generated"
+parts = "@/parts"
+actions = "@/actions"
+connection = "@/connection"
