@@ -22,7 +22,7 @@ class Findings:
     deferred: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
-def check(checker: application._Checker) -> Findings:
+def check(checker: application.Checker) -> Findings:
     """Run the rules that checker read over the facts it stated; a model without
     rules runs none. A model without elements still runs them, since a line of a
     description outside `all` holds for the model as a whole. A rule of a root of the
@@ -37,7 +37,7 @@ def check(checker: application._Checker) -> Findings:
     return found
 
 
-def check_project(checker: application._Checker, files: list[str]) -> Findings:
+def check_project(checker: application.Checker, files: list[str]) -> Findings:
     """Run the rules that bind any of files, whose checker has read them all, each over
     the elements and events of the files whose specification brings its description.
     The problems of the rules over events count here, since only this reading resolves
@@ -51,7 +51,7 @@ def check_project(checker: application._Checker, files: list[str]) -> Findings:
     return found
 
 
-def _report(checker: application._Checker, runs: list[application.RuleRun]) -> Findings:
+def _report(checker: application.Checker, runs: list[application.RuleRun]) -> Findings:
     """The findings of each run of rules, in the order of their places."""
     found = Findings({}, [])
     for bound in runs:
@@ -61,7 +61,7 @@ def _report(checker: application._Checker, runs: list[application.RuleRun]) -> F
 
 
 def _run_rules(
-    checker: application._Checker, bound: application.RuleRun, found: Findings
+    checker: application.Checker, bound: application.RuleRun, found: Findings
 ) -> None:
     rules = bound.rules
     if not rules:

@@ -64,7 +64,7 @@ class TermElements(unittest.TestCase):
         ran = findings.check(checker)
         return [(Path(d.file).name, d.line, d.message) for d in ran.diagnostics]
 
-    def clean(self, policy: str, calls: str = CALLS) -> application._Checker:
+    def clean(self, policy: str, calls: str = CALLS) -> application.Checker:
         """The checker of a model that has no problem."""
         found, checker = self.analyzed(policy, calls)
         self.assertEqual([str(d) for d in found], [])
@@ -615,7 +615,7 @@ class RecordedApart(TermElements):
         "element heading:\n    label: label  main\n\n"
     )
 
-    def labelled(self, lines: str) -> application._Checker:
+    def labelled(self, lines: str) -> application.Checker:
         folder = self.written({"model.vard": self.LABELLED + lines})
         found, checker = application.analyze(
             application.load(str(folder / "model.vard"))

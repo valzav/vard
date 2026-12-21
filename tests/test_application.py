@@ -4989,7 +4989,7 @@ class Inheritance(ApplicationTest):
             for name, text in files.items():
                 Path(tmp, name).write_text(model_file(text))
             model = application.load(str(Path(tmp, "admin.vard")))
-            checker = application._Checker(model)
+            checker = application.Checker(model)
             checker.run()
             block = model.files[str(Path(tmp, "admin.vard"))].describes[0]
             words = checker.words[id(block)]

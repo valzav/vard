@@ -840,7 +840,7 @@ def own_names(source: m.SourceFile, words: dict[int, m.Describe]) -> Scope:
 # The checker
 
 
-class _Checker:
+class Checker:
     def __init__(self, model: Model):
         self.model = model
         self.diagnostics: list[Diagnostic] = []
@@ -5992,7 +5992,7 @@ class InForce:
     shapes: dict[int, tuple[m.Shape, str]] = field(default_factory=dict)
 
 
-def in_force(checker: _Checker, scenarios: bool = False) -> InForce:
+def in_force(checker: Checker, scenarios: bool = False) -> InForce:
     """Walk the declarations of the entry's chain, and each declaration that a name in
     them denotes, in the scope of the file that writes the name. With `scenarios`, for a
     run of the entry's scenarios, also walk what they name: an imported event runs with
@@ -6177,19 +6177,19 @@ class RuleRun:
     places: dict[int, tuple[str, int]]
 
 
-def rule_run(checker: _Checker) -> RuleRun:
+def rule_run(checker: Checker) -> RuleRun:
     """The rules that bind the entry, over the elements of its specification."""
     kept, places = _brought(checker, checker.model.entry)
     trees = [tree for tree in checker.rules.found if tree.rule.place in places]
     return _run_of(checker, trees, kept)
 
 
-def brought_places(checker: _Checker, path: str) -> set[tuple[str, int]]:
+def brought_places(checker: Checker, path: str) -> set[tuple[str, int]]:
     """The descriptions, by file and line, that a file's specification brings."""
     return _brought(checker, path)[1]
 
 
-def project_rule_runs(checker: _Checker, files: list[str]) -> list[RuleRun]:
+def project_rule_runs(checker: Checker, files: list[str]) -> list[RuleRun]:
     """The rules that bind any of files, whose checker has read them all. A description's
     rules run over the elements of the files whose specification brings the description,
     so descriptions that those files bring alike share a run."""
@@ -6205,7 +6205,7 @@ def project_rule_runs(checker: _Checker, files: list[str]) -> list[RuleRun]:
     return [_run_of(checker, trees, set(kept)) for kept, trees in runs.items()]
 
 
-def _brought(checker: _Checker, path: str) -> tuple[set[int], set[tuple[str, int]]]:
+def _brought(checker: Checker, path: str) -> tuple[set[int], set[tuple[str, int]]]:
     """What a file's specification brings. The elements are those its files write or
     name, with every element that those write or name, and the events are those that
     its chain declares. The descriptions, by file and
@@ -6250,18 +6250,18 @@ def _brought(checker: _Checker, path: str) -> tuple[set[int], set[tuple[str, int
     return kept, places
 
 
-def _run_of(checker: _Checker, trees: list[RuleTree], kept: set[int]) -> RuleRun:
+def _run_of(checker: Checker, trees: list[RuleTree], kept: set[int]) -> RuleRun:
     """These rules over the facts of these elements."""
     facts = checker.facts
     rules = [tree.rule for tree in trees]
     return RuleRun(rules, trees, facts.relations(kept), facts.places)
 
 
-def analyze(model: Model) -> tuple[list[Diagnostic], _Checker]:
+def analyze(model: Model) -> tuple[list[Diagnostic], Checker]:
     """Check `model`; also return the checker, whose resolution of names and types
     `Schema` (vard.schema) reuses. A check that passes Python's recursion
     limit is a `CompileError`, as a file that does not parse is."""
-    checker = _Checker(model)
+    checker = Checker(model)
     try:
         return checker.run(), checker
     except RecursionError:

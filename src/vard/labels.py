@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from vard import model as m
 
 if TYPE_CHECKING:
-    from vard.application import _Checker
+    from vard.application import Checker
 
 
 # The declarations whose names read values.
@@ -32,7 +32,7 @@ def written(names: tuple[str, ...]) -> str:
 
 
 class Labels:
-    def __init__(self, checker: _Checker):
+    def __init__(self, checker: Checker):
         self.c = checker
         # The file and line that give each id its text, and the text.
         self.texts: dict[str, tuple[str, int]] = {}

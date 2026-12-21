@@ -47,7 +47,7 @@ from vard.written import (
 )
 
 if TYPE_CHECKING:
-    from vard.application import _Checker
+    from vard.application import Checker
 
 # A slot of these types holds when a comma item writes its name alone.
 FLAG_TYPES = {"bool", "condition"}
@@ -233,7 +233,7 @@ class Inside:
 class Elements:
     def __init__(
         self,
-        checker: _Checker,
+        checker: Checker,
         facts: Facts | None = None,
         tree: Written | None = None,
     ):

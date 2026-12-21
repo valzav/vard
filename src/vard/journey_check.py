@@ -19,12 +19,12 @@ from vard import journey_cases
 from vard import model as m
 
 if TYPE_CHECKING:
-    from vard.application import _Checker
+    from vard.application import Checker
 
 LITERAL = "an argument of a step is a literal: a text, a number, true, false, or absent"
 
 
-def check(c: _Checker, path: str, source: m.SourceFile) -> None:
+def check(c: Checker, path: str, source: m.SourceFile) -> None:
     """Report each problem of the journeys of one file."""
     if not source.journeys:
         return
@@ -76,18 +76,18 @@ def check(c: _Checker, path: str, source: m.SourceFile) -> None:
         c.presence = saved
 
 
-def _element(c: _Checker, name: str, line: int) -> None:
+def _element(c: Checker, name: str, line: int) -> None:
     decl = c.lookup(name)
     if decl is None or decl.kind != "ui":
         c.report(line, f"{name} is not a declared element")
 
 
-def _actor(c: _Checker, actors: set[str], actor: str, line: int) -> None:
+def _actor(c: Checker, actors: set[str], actor: str, line: int) -> None:
     if actor not in actors:
         c.report(line, f"{actor} is not a declared actor")
 
 
-def _step(c: _Checker, step: m.JourneyStep, runs: bool) -> None:
+def _step(c: Checker, step: m.JourneyStep, runs: bool) -> None:
     if step.word == "does":
         assert step.call is not None
         _does(c, step.call, runs)
@@ -105,7 +105,7 @@ def _step(c: _Checker, step: m.JourneyStep, runs: bool) -> None:
         c.report(step.line, "an `elsewhere` step says what the actor does there")
 
 
-def _does(c: _Checker, call: m.Call, runs: bool) -> None:
+def _does(c: Checker, call: m.Call, runs: bool) -> None:
     decl = c.lookup(call.name)
     if decl is None or decl.kind not in ("event", "action"):
         c.report(call.line, f"{call.name} is not an event or an action")

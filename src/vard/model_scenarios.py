@@ -185,7 +185,7 @@ class _Run:
         self,
         path: str,
         source: m.SourceFile,
-        checker: application._Checker,
+        checker: application.Checker,
         project: Project | None,
         contracts: dict[str, set[str]] | None,
     ):
