@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -17,7 +18,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import LiteralString
+from typing import LiteralString, cast
 
 import psycopg
 from fixtures import model_file
@@ -964,3 +965,546 @@ class CarryingEnums(unittest.TestCase):
         self.assertEqual(
             found["state"]["accounts"]["1"]["plan"], ["free", {"paid": {"seats": 2}}]
         )
+
+
+NOTES = """\
+describe Notes
+
+codes:
+    not_permitted  blocked
+    note_missing   blocked
+
+contract notes
+    actors: staff
+    default deny: not_permitted
+    events: reprice
+
+entity Note:
+    id: int identity
+    title: text
+    price: decimal(15, 2)
+    seen: timestamp
+
+state notes: set[Note]
+
+event reprice(id: int, price: decimal(15, 2)) by staff:
+    requires:
+        exists before.notes[id]  else note_missing
+    ensures:
+        after.notes[id] == before.notes[id] with (price: price)
+
+let first = Note(id: 1, title: "First", price: 12.50, seen: "2026-11-01T09:00:00Z")
+let second = Note(id: 2, title: "Second", price: 3.00, seen: "2026-11-02T09:00:00Z")
+
+scenario "Repricing a note changes only its price":
+    given notes == {first, second}
+    when reprice(id: 1, price: 20.00) by staff
+    then after.notes[1] == first with (price: 20.00)
+    never after.notes[2].price == 9.99
+    refused note_missing if id == 9
+"""
+
+
+# The two commands of `[drive]`, over the database that the PG environment variables name.
+NOTES_COMMANDS = """\
+import json
+import sys
+
+import psycopg
+
+given = json.load(sys.stdin)
+with psycopg.connect("") as conn:
+    if sys.argv[1] == "load":
+        conn.execute("drop table if exists notes")
+        conn.execute(
+            "create table notes (id int primary key, title text not null, "
+            "price numeric(15, 2) not null, seen timestamptz not null)"
+        )
+        for ident, note in given["state"]["notes"].items():
+            conn.execute(
+                "insert into notes values (%s, %s, %s, %s)",
+                (int(ident), note["title"], note["price"], note["seen"]),
+            )
+    else:
+        args = given["attempt"]["args"]
+        done = conn.execute(
+            "update notes set price = %s where id = %s", (args["price"], args["id"])
+        )
+        answer = {"response": {}} if done.rowcount else {"refused": "note_missing"}
+        json.dump(answer, sys.stdout)
+"""
+
+
+@unittest.skipUnless(HAS_POSTGRES, "initdb and pg_ctl are not on PATH")
+class Drive(unittest.TestCase):
+    """`vard drive` without `sqlite` in `[drive]` reads the state from the Postgres
+    database that the PG environment variables name (vard.drive)."""
+
+    def drive(self, commands: str = NOTES_COMMANDS) -> subprocess.CompletedProcess:
+        assert cluster is not None
+        database("drive")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        program = json.dumps(sys.executable)
+        Path(tmp.name, "vard.toml").write_text(
+            f'[drive]\nmap = "state.toml"\nload = [{program}, "commands.py", "load"]\n'
+            f'send = [{program}, "commands.py", "send"]\n'
+        )
+        Path(tmp.name, "state.toml").write_text(
+            '[states.notes]\nquery = "select id, title, price, seen from notes"\n'
+        )
+        Path(tmp.name, "notes.vard").write_text(NOTES)
+        Path(tmp.name, "commands.py").write_text(commands)
+        env = {
+            **os.environ,
+            "PYTHONPATH": str(ROOT / "src"),
+            "PGHOST": cluster.name,
+            "PGUSER": "vard",
+            "PGDATABASE": "drive",
+        }
+        return subprocess.run(
+            [sys.executable, "-m", "vard.cli", "drive", "notes.vard"],
+            check=False,
+            capture_output=True,
+            text=True,
+            cwd=tmp.name,
+            env=env,
+        )
+
+    def test_a_conforming_implementation_passes(self):
+        # The server's time zone is not UTC, so the state read spells a moment in
+        # another way than the scenario does.
+        done = self.drive()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        # The correct case, the `never` line, and the `refused` line.
+        self.assertIn("1 of 1 scenarios pass; 3 of 3 lines pass", done.stdout)
+
+    def test_an_implementation_with_a_fault_fails(self):
+        done = self.drive(NOTES_COMMANDS.replace(" where id = %s", " where id <> %s"))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("failed: does not conform: admitted; mismatch at", done.stdout)
+
+
+ENTRIES = """\
+enum Kind:
+    note
+    task
+
+entity Person:
+    name: text(8) identity
+
+entity Entry:
+    seq: int identity
+    at: timestamp
+    kind: Kind
+    title: text(12)
+    body: text?
+    due: date?
+    cost: decimal(6, 2)?
+    done: bool
+    owner: Person?
+
+state people: set[Person]
+
+state entries: set[Entry]
+    invariant:
+        all e in entries:
+            e.seq >= 1
+            when e.kind == "task":
+                exists e.due
+"""
+
+
+ENTRY = "insert into entries (seq, at, kind, title, done) values"
+
+
+KEYS = """\
+enum Kind:
+    note
+    task
+
+entity ByInt:
+    id: int identity
+
+entity ByText:
+    id: text(4) identity
+
+entity ByEnum:
+    id: Kind identity
+
+entity ByDecimal:
+    id: decimal(6, 2) identity
+
+entity ByDate:
+    id: date identity
+
+entity ByMoment:
+    id: timestamp identity
+
+entity ByRecord:
+    id: ByText identity
+    other: ByInt?
+
+entity ByPair:
+    flag: bool identity
+    day: date identity
+
+state ints: set[ByInt]
+state texts: set[ByText]
+state enums: set[ByEnum]
+state decimals: set[ByDecimal]
+state dates: set[ByDate]
+state moments: set[ByMoment]
+state pairs: set[ByPair]
+
+state records: set[ByRecord]
+    invariant:
+        all r in records:
+            r.id in texts
+"""
+
+
+# An identity that refers to a record of another entity holds the identity of that
+# record: a badge is keyed by the integer of its owner, and an offer by the decimal of
+# its price.
+CHAINS = """\
+entity Owner:
+    id: int identity
+    n: int
+
+entity Badge:
+    owner: Owner identity
+
+entity Pin:
+    badge: Badge identity
+
+entity Price:
+    amount: decimal(6, 2) identity
+
+entity Offer:
+    price: Price identity
+
+entity Tag:
+    id: int identity
+    badge: Badge
+    offer: Offer
+
+state owners: set[Owner]
+state badges: set[Badge]
+state prices: set[Price]
+
+state pins: set[Pin]
+    invariant:
+        all p in pins:
+            p.badge in badges
+
+state offers: set[Offer]
+    invariant:
+        all o in offers:
+            o.price in prices
+
+state tags: set[Tag]
+    invariant:
+        all t in tags:
+            t.badge.owner.n > 0
+            t.offer in offers
+"""
+
+
+class GeneratedTables(unittest.TestCase):
+    """A database with the tables that `vard generate tables` writes for the model in
+    `source`, and a map that reads each state with `select *`."""
+
+    source = ""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.model = os.path.join(tmp.name, "model.vard")
+        Path(self.model).write_text(model_file(self.source))
+        Path(tmp.name, "vard.toml").write_text(
+            '[plugins.tables]\nmodel = "model.vard"\nout = "tables.sql"\n'
+        )
+        written = vard("generate", "tables", cwd=tmp.name)
+        self.assertEqual(written.returncode, 0, written.stderr)
+        self.db = database("tables")
+        self.write(Path(tmp.name, "tables.sql").read_text())
+        self.map = os.path.join(tmp.name, "map.toml")
+        states = re.findall(r"^state (\w+)", self.source, re.MULTILINE)
+        Path(self.map).write_text(
+            "".join(
+                f'[states.{state}]\nquery = "select * from {state}"\n'
+                for state in states
+            )
+        )
+
+    def write(self, statements: str) -> None:
+        with psycopg.connect(self.db, autocommit=True) as conn:
+            conn.execute(cast(LiteralString, statements))
+
+    def snapshot(self) -> subprocess.CompletedProcess:
+        return vard("snapshot", self.model, "--map", self.map, "--db", self.db)
+
+    def decide(self) -> subprocess.CompletedProcess:
+        read = self.snapshot()
+        self.assertEqual(read.returncode, 0, read.stderr)
+        return vard("decide", self.model, "-", "--state", "--json", stdin=read.stdout)
+
+
+@unittest.skipUnless(HAS_POSTGRES, "initdb and pg_ctl are not on PATH")
+class Tables(GeneratedTables):
+    """The tables that `vard generate tables` writes hold a model's records:
+    `vard snapshot` reads each with `select *`, and `vard decide --state` checks the state
+    (plugins/tables)."""
+
+    source = ENTRIES
+
+    def test_the_records_read_back_and_the_state_is_valid(self):
+        self.write(
+            "insert into people values ('ann');"
+            "insert into entries values"
+            " (1, '2026-11-10 09:00:00+00', 'note', 'Hello', null, null, null,"
+            " false, null),"
+            " (2, '2026-11-10 09:05:00.123456+00', 'task', 'Pay the rent', 'In cash',"
+            " '2026-12-01', 1234.50, true, 'ann')"
+        )
+        read = self.snapshot()
+        self.assertEqual(read.returncode, 0, read.stderr)
+        self.assertEqual(
+            json.loads(read.stdout),
+            {
+                "state": {
+                    "people": {"ann": {}},
+                    "entries": {
+                        "1": {
+                            "at": "2026-11-10T09:00:00+00:00",
+                            "kind": "note",
+                            "title": "Hello",
+                            "done": False,
+                        },
+                        "2": {
+                            "at": "2026-11-10T09:05:00.123456+00:00",
+                            "kind": "task",
+                            "title": "Pay the rent",
+                            "body": "In cash",
+                            "due": "2026-12-01",
+                            "cost": "1234.50",
+                            "done": True,
+                            "owner": "ann",
+                        },
+                    },
+                }
+            },
+        )
+        done = self.decide()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_the_tables_do_not_state_an_invariant_and_vard_decide_checks_it(self):
+        # A task without its date is a row that the table holds.
+        self.write(f"{ENTRY} (1, '2026-11-10 09:00:00+00', 'task', 'Pay', false)")
+        done = self.decide()
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(json.loads(done.stdout)["decision"], "mismatch")
+
+    def test_a_table_refuses_a_value_that_its_fields_type_does_not_hold(self):
+        at = "'2026-11-10 09:00:00+00'"
+        cases = {
+            "a required field without a value": (
+                f"{ENTRY} (1, {at}, 'note', null, false)",
+                psycopg.errors.NotNullViolation,
+            ),
+            "a value that the enum does not list": (
+                f"{ENTRY} (1, {at}, 'memo', 'Hello', false)",
+                psycopg.errors.CheckViolation,
+            ),
+            "a text longer than its bound": (
+                f"{ENTRY} (1, {at}, 'note', 'Pay the rents', false)",
+                psycopg.errors.StringDataRightTruncation,
+            ),
+            "an int beyond 32 bits": (
+                f"{ENTRY} (2147483648, {at}, 'note', 'Hello', false)",
+                psycopg.errors.NumericValueOutOfRange,
+            ),
+            "a decimal with more digits than its type has": (
+                (
+                    "insert into entries (seq, at, kind, title, done, cost) values"
+                    f" (1, {at}, 'note', 'Hello', false, 12345.00)"
+                ),
+                psycopg.errors.NumericValueOutOfRange,
+            ),
+            "a second record of one identity": (
+                (
+                    f"{ENTRY} (1, {at}, 'note', 'Hello', false),"
+                    f" (1, {at}, 'note', 'Again', false)"
+                ),
+                psycopg.errors.UniqueViolation,
+            ),
+        }
+        for name, (statement, error) in cases.items():
+            with self.subTest(name), self.assertRaises(error):
+                self.write(statement)
+
+    def test_a_reference_is_no_foreign_key(self):
+        # The model admits an owner that names no person: no invariant refuses it.
+        self.write(
+            "insert into entries (seq, at, kind, title, done, owner) values"
+            " (1, '2026-11-10 09:00:00+00', 'note', 'Hello', false, 'bob')"
+        )
+        done = self.decide()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_column_holds_values_that_a_snapshot_refuses(self):
+        at = "'2026-11-10 09:00:00+00'"
+        cases = {
+            "the NaN of a numeric": (
+                (
+                    f"insert into entries (seq, at, kind, title, done, cost) values"
+                    f" (1, {at}, 'note', 'Hello', false, 'NaN')"
+                ),
+                "state.entries.1.cost: NaN is not a number",
+            ),
+            "the infinity of a date": (
+                (
+                    f"insert into entries (seq, at, kind, title, done, due) values"
+                    f" (1, {at}, 'note', 'Hello', false, 'infinity')"
+                ),
+                "date too large",
+            ),
+            "the infinity of a timestamp": (
+                f"{ENTRY} (1, 'infinity', 'note', 'Hello', false)",
+                "timestamp too large",
+            ),
+        }
+        for name, (statement, message) in cases.items():
+            with self.subTest(name):
+                self.write(f"delete from entries; {statement}")
+                read = self.snapshot()
+                self.assertEqual(read.returncode, 2, read.stdout)
+                self.assertIn(message, read.stderr)
+
+    def test_a_text_holds_a_tab_and_a_line_break(self):
+        self.write(
+            "insert into entries (seq, at, kind, title, done, body) values"
+            " (1, '2026-11-10 09:00:00+00', 'note', 'Hello', false,"
+            " E'two\\nlines\\tand a tab')"
+        )
+        read = self.snapshot()
+        self.assertEqual(read.returncode, 0, read.stderr)
+        entry = json.loads(read.stdout)["state"]["entries"]["1"]
+        self.assertEqual(entry["body"], "two\nlines\tand a tab")
+        done = self.decide()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_postgres_fits_a_written_value_to_its_column(self):
+        self.write(
+            "insert into entries (seq, at, kind, title, done, cost) values"
+            " (1, '2026-11-10 09:00:00.1234567+00', 'note', 'Pay the rent    ',"
+            " false, 12.345)"
+        )
+        read = self.snapshot()
+        self.assertEqual(read.returncode, 0, read.stderr)
+        self.assertEqual(
+            json.loads(read.stdout)["state"]["entries"]["1"],
+            {
+                "at": "2026-11-10T09:00:00.123457+00:00",
+                "kind": "note",
+                "title": "Pay the rent",
+                "cost": "12.35",
+                "done": False,
+            },
+        )
+
+
+@unittest.skipUnless(HAS_POSTGRES, "initdb and pg_ctl are not on PATH")
+class TableKeys(GeneratedTables):
+    """A state reads back from its table whatever the type of its identity."""
+
+    source = KEYS
+
+    def test_each_kind_of_identity_reads_back(self):
+        self.write(
+            "insert into ints values (1);"
+            "insert into texts values ('abcd');"
+            "insert into enums values ('task');"
+            "insert into decimals values (12.50);"
+            "insert into dates values ('2026-11-10');"
+            "insert into moments values ('2026-11-10 09:00:00.5+00');"
+            "insert into pairs values (true, '2026-11-10');"
+            "insert into records values ('abcd', 1)"
+        )
+        read = self.snapshot()
+        self.assertEqual(read.returncode, 0, read.stderr)
+        self.assertEqual(
+            json.loads(read.stdout),
+            {
+                "state": {
+                    "ints": {"1": {}},
+                    "texts": {"abcd": {}},
+                    "enums": {"task": {}},
+                    "decimals": {"12.50": {}},
+                    "dates": {"2026-11-10": {}},
+                    "moments": {"2026-11-10T09:00:00.500000+00:00": {}},
+                    "pairs": [{"flag": True, "day": "2026-11-10"}],
+                    "records": {"abcd": {"other": 1}},
+                }
+            },
+        )
+        done = self.decide()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_an_identity_that_is_a_reference_reads_as_one(self):
+        # The record's key names no record of texts, which the invariant requires.
+        self.write("insert into records values ('abcd', null)")
+        done = self.decide()
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(json.loads(done.stdout)["decision"], "mismatch")
+
+
+@unittest.skipUnless(HAS_POSTGRES, "initdb and pg_ctl are not on PATH")
+class TableChains(GeneratedTables):
+    """A state reads back from its table where its identity refers to a record whose
+    identity is not a text, and so does a reference to a record of such a state."""
+
+    source = CHAINS
+
+    def setUp(self):
+        super().setUp()
+        self.write(
+            "insert into owners values (1, 5);"
+            "insert into badges values (1);"
+            "insert into pins values (1);"
+            "insert into prices values (12.50);"
+            "insert into offers values (12.50)"
+        )
+
+    def test_the_records_and_the_references_read_back(self):
+        self.write("insert into tags values (10, 1, 12.50)")
+        read = self.snapshot()
+        self.assertEqual(read.returncode, 0, read.stderr)
+        self.assertEqual(
+            json.loads(read.stdout),
+            {
+                "state": {
+                    "owners": {"1": {"n": 5}},
+                    "badges": {"1": {}},
+                    "prices": {"12.50": {}},
+                    "pins": {"1": {}},
+                    "offers": {"12.50": {}},
+                    "tags": {"10": {"badge": 1, "offer": "12.50"}},
+                }
+            },
+        )
+        done = self.decide()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_reference_that_names_no_badge_breaks_the_invariant(self):
+        self.write("insert into tags values (10, 2, 12.50)")
+        done = self.decide()
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(json.loads(done.stdout)["decision"], "mismatch")
+
+    def test_a_reference_that_names_no_offer_breaks_the_invariant(self):
+        self.write("insert into tags values (10, 1, 9.00)")
+        done = self.decide()
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(json.loads(done.stdout)["decision"], "mismatch")

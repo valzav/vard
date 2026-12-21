@@ -1,0 +1,124 @@
+# A stand-in for an application's policy: the registry of one tenant, with the changes that an
+# administrator makes to it. The screens of registry_ui.vard send its events.
+
+describe Registry
+    > What an installation knows about one tenant: its people, its agents, and its services.
+
+codes:
+    not_permitted         blocked, label "Not permitted"
+    person_on_list        blocked, label "This person is already on the list"
+    person_not_on_list    blocked, label "This person is not on the list"
+    person_changed        blocked, label "Someone changed this person in the meantime"
+    contact_in_use        blocked, label "Another person on the list has this contact"
+    auth_incomplete       blocked, label "A sign-in provider and the account on it are given together"
+    agent_connected       blocked, label "This agent is already connected"
+    agent_not_connected   blocked, label "This agent is not connected"
+    service_on_list       blocked, label "The tenant already has this service"
+    service_missing       blocked, label "The tenant has no such service"
+    token_awaits_outcome(awaiting: set[Operation])  blocked, label "An operation that this token submitted awaits its outcome"
+
+entity Member:
+    person: text identity
+        > The person's name in the registry, such as "ann".
+    contact: text
+    version: int
+
+entity ConnectedAgent:
+    agent: text identity
+    version: int
+
+entity Service:
+    service: text identity
+
+enum OperationStatus:
+    pending,  label "Pending"
+    done,     label "Done"
+
+entity Operation:
+    id: int identity
+    agent: text
+    service: text
+    status: OperationStatus
+
+state members: set[Member]
+state connected_agents: set[ConnectedAgent]
+state services: set[Service]
+state operations: set[Operation]
+
+contract registry
+    actors: administrator
+    default deny: not_permitted
+    events: add_person, change_person, remove_person, connect_agent, disconnect_agent, add_service, remove_service, change_setting, set_agent_token, set_agent_credential
+
+event add_person(person: text, contact: text, auth_provider: text?, auth_account: text?, principal: text?) by administrator:
+    returns:
+        version: int
+    requires:
+        missing before.members[person]  else person_on_list
+        not some(m in before.members where m.contact == contact)  else contact_in_use
+        exists auth_provider == exists auth_account  else auth_incomplete
+    ensures:
+        after.members[person] == Member(person: person, contact: contact, version: version)
+
+event change_person(person: text, seen: int, contact: text, auth_provider: text?, auth_account: text?, principal: text?) by administrator:
+    > seen is the version of the person that the administrator saw.
+    returns:
+        version: int
+    requires:
+        exists before.members[person]  else person_not_on_list
+        before.members[person].version == seen  else person_changed
+        not some(m in before.members where m.person != person and m.contact == contact)  else contact_in_use
+        exists auth_provider == exists auth_account  else auth_incomplete
+    ensures:
+        after.members[person] == Member(person: person, contact: contact, version: version)
+
+event remove_person(person: text) by administrator:
+    requires:
+        exists before.members[person]  else person_not_on_list
+    ensures:
+        missing after.members[person]
+
+event connect_agent(agent: text, acts_for: text?) by administrator:
+    returns:
+        version: int
+    requires:
+        missing before.connected_agents[agent]  else agent_connected
+        missing acts_for or exists before.members[acts_for]  else person_not_on_list
+    ensures:
+        after.connected_agents[agent] == ConnectedAgent(agent: agent, version: version)
+
+event disconnect_agent(agent: text) by administrator:
+    requires:
+        exists before.connected_agents[agent]  else agent_not_connected
+    ensures:
+        missing after.connected_agents[agent]
+
+event add_service(service: text) by administrator:
+    requires:
+        missing before.services[service]  else service_on_list
+    ensures:
+        after.services[service] == Service(service: service)
+
+event remove_service(service: text) by administrator:
+    requires:
+        exists before.services[service]  else service_missing
+    ensures:
+        missing after.services[service]
+
+event change_setting(setting: text, value: text) by administrator:
+    > The installation admits any setting that the administrator changes.
+
+# The value of the token is never an argument: the client sends it beside the event.
+event set_agent_token(agent: text, service: text) by administrator:
+    returns:
+        version: int
+    let awaiting = {op in before.operations where op.agent == agent and op.service == service}
+    requires:
+        exists before.connected_agents[agent]  else agent_not_connected
+        exists before.services[service]  else service_missing
+        count(awaiting) == 0  else token_awaits_outcome(awaiting)
+
+# The client makes the credential and sends it beside the event.
+event set_agent_credential(agent: text) by administrator:
+    requires:
+        exists before.connected_agents[agent]  else agent_not_connected

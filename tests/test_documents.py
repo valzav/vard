@@ -19,7 +19,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from vard import model_scenarios
+from vard import drive, model_scenarios
 from vard.cli import main
 from vard.parse import parse_fences
 
@@ -121,7 +121,17 @@ class FailureTable(unittest.TestCase):
     """AGENTS.md asks for a row for each new kind of failure. A row counts for a status only where its first cell names it in the words of STATUSES, so a row that names the word for another reason does not stand in for it."""
 
     def test_each_status_of_a_line_has_a_row(self):
-        listed = {"scenarios": [model_scenarios.FAILED, model_scenarios.NOT_RUN]}
+        listed = {
+            "scenarios": [model_scenarios.FAILED, model_scenarios.NOT_RUN],
+            "drive": [
+                model_scenarios.FAILED,
+                model_scenarios.NOT_RUN,
+                drive.NOT_CHECKED,
+                drive.KNOWN,
+                drive.PLANNED,
+                drive.UNEXPECTED,
+            ],
+        }
         named = {
             (command, status)
             for cell in failures()

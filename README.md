@@ -11,7 +11,13 @@ The compiler checks a specification, and its evaluator decides attempts and chec
 - `vard decide` decides one attempt for an agent hook or another write path, and fails closed.
 - `vard verify` checks one transition of an implementation against an application model.
 - `vard snapshot` reads an application model's state from a Postgres database or a SQLite file.
+- `vard drive` runs a model's scenarios, and its journeys with a check, against an implementation and checks each transition. With `--cases`, it runs the cases of the interface, each through a command of the project that performs it, and then the journeys with a check, each step through the element that `vard journeys` names for it.
+- `vard cases` prints the cases that a project's interface and scenarios state, for a runner that performs them on the implemented interface.
+- `vard journeys` prints, for each step of each journey of a project, the element of the interface that performs it and the elements that a person leaves and enters on the way to it.
+- `vard generate` runs the generator of a plugin that the project names, and writes its files. The plugin `tables` of this repository writes the PostgreSQL tables of an application model's states.
+- `vard compare` compares an application model with an implementation's database tables, from a Drizzle snapshot, and with the JSON Schemas of its inputs.
 - `vard requirements` prints what a `.vard` file must meet, for an agent to read before it implements or refines the file: the file's chain whole, then what it imports, reads, and names.
+- `vard graph` prints a project's files, what they declare, and the references between the declarations as a graph that [Graphify](https://graphify.com) reads, for navigation.
 - `vard docs` prints the paths of the documents that the installation holds, such as the language reference.
 
 An installed Python package can add commands of its own to `vard` ([docs/cli.md](docs/cli.md#commands-of-other-packages)).
@@ -47,7 +53,7 @@ A contract has no descriptions: a `describe` inside a `contract` fence is a synt
 
 ## Install
 
-Vard needs Python 3.13 or later and [uv](https://docs.astral.sh/uv/). `vard snapshot` needs a Postgres server unless it reads a SQLite file.
+Vard needs Python 3.13 or later and [uv](https://docs.astral.sh/uv/). `vard snapshot` needs a Postgres server unless it reads a SQLite file, and so does `vard drive` unless `[drive]` of `vard.toml` names a SQLite file or a command of the project that reads the state.
 
 ```sh
 git clone https://github.com/valzav/vard.git
@@ -61,6 +67,8 @@ uv run vard check examples/shop/ui.vard
 - [Language reference](docs/language-reference.md): syntax and semantics.
 - [Commands](docs/cli.md): every `vard` command, its options, and its exit codes.
 - [Plugins](docs/plugins.md): how a project uses a plugin, which gives it a source of `.vard` files, and how to write one.
+- [Generators](docs/generators.md): how a project uses a plugin's generator, which writes files from the specification, and how to write one.
+- [The module for a host](docs/host.md): what the program that serves a model reads of a file.
 - [Guide for coding agents](docs/agent-guide.md): what to run, in which order, what each failure asks for, and what to report, in a project that uses Vard.
 - [Examples](examples/README.md): a skill contract and an application model, with scenarios.
 - [Notation changes](src/vard/notation.md): what each breaking change of the notation changed, and how to rewrite a file.
@@ -71,7 +79,9 @@ uv run vard check examples/shop/ui.vard
 
 Vard is in early development, and its syntax may still change. Each breaking change raises the notation number that a project's `vard.toml` names; [notation.md](src/vard/notation.md) says what each one changed and how to rewrite a file.
 
-Vard generates no application code. The plugin [webui](plugins/webui/README.md) of this repository gives `WebUI`, a description of the terms of an interface in a web browser, to the projects that name it.
+`vard drive`, `vard cases`, `vard journeys`, `vard generate`, `vard compare`, and `vard graph` are not settled: a version may change them without notice.
+
+Vard itself generates no application code. It writes only the plan of an interface's cases, with `vard cases`, and the graph of a project's declarations, with `vard graph`. A generator is a plugin, which `vard generate` runs. Two plugins of this repository hold one: [tables](plugins/tables/README.md) writes the PostgreSQL tables of a model's states, and [react](plugins/react/README.md) writes the React code of an interface that is written with `WebUI`. A third, [webui](plugins/webui/README.md), generates nothing: it gives `WebUI`, a description of the terms of an interface in a web browser, to the projects that name it.
 
 ## License
 

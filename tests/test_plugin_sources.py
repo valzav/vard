@@ -19,9 +19,11 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
-from vard import cli
+from vard import cli, plugin
 from vard.installed import GENERATORS, SOURCE_INTERFACE, SOURCES
+from vard.plugin import INTERFACE
 
 TERMS = """\
 describe Kit
@@ -53,6 +55,13 @@ page Home:
 """
 
 FAILS = 'raise RuntimeError("Vard ran the code of a package that gives a source")\n'
+
+
+GENERATES = """\
+from vard.plugin import Plugin
+
+plugin = Plugin(generate=lambda project: {})
+"""
 
 
 class Case(unittest.TestCase):
@@ -116,6 +125,14 @@ class Case(unittest.TestCase):
         code, found = self.check(*args)
         self.assertNotEqual(code, 0, found)
         return found
+
+    def generate(self, name: str) -> tuple[int, str]:
+        """Run `vard generate NAME`: the exit code and stderr. Nothing is printed."""
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cli.main(["generate", name])
+        self.assertEqual(out.getvalue(), "")
+        return code, err.getvalue()
 
 
 class Source(Case):
@@ -347,10 +364,18 @@ class Problems(Case):
 
     def test_a_group_of_another_name_registers_no_plugin(self):
         self.install()
-        for group in (f"{GENERATORS}.docs.1", f"{SOURCES}.x", GENERATORS):
+        for group in (
+            f"vard.plugins.docs.{INTERFACE}",
+            "vard.sources.x",
+            "vard.plugins",
+        ):
             self.register(f"other-{len(group)}", group, "kit", "fake_other:plugin")
         Path("vard.toml").write_text("[plugins.kit]\n")
         self.assertEqual(self.check(), (0, ""))
+        self.assertEqual(
+            self.generate("kit"),
+            (2, "vard: vard.toml:1: plugin kit has no generator\n"),
+        )
 
     def test_a_source_that_names_no_package_on_the_path_is_reported(self):
         # Python imports a package to find a module inside it, so Vard does not look.
@@ -375,6 +400,105 @@ class Problems(Case):
                 for file in info.iterdir():
                     file.unlink()
                 info.rmdir()
+
+    def test_a_source_for_another_interface_leaves_the_generator_to_run(self):
+        # One package: a generator for this interface, and a source for the next.
+        info = self.site / "vard_kit-1.0.dist-info"
+        info.mkdir()
+        (info / "METADATA").write_text("Metadata-Version: 2.1\nName: vard-kit\n")
+        (info / "entry_points.txt").write_text(
+            f"[vard.plugins.{INTERFACE}]\nkit = fake_kit:plugin\n\n"
+            f"[vard.sources.{SOURCE_INTERFACE + 1}]\nkit = fake_terms\n"
+        )
+        (self.site / "fake_kit.py").write_text(GENERATES)
+        self.addCleanup(sys.modules.pop, "fake_kit", None)
+        importlib.invalidate_caches()
+        Path("vard.toml").write_text("[plugins.kit]\n")
+        self.assertEqual(self.generate("kit"), (0, ""))
+
+    def test_a_generator_and_a_source_of_two_packages_are_reported(self):
+        # One package provides a plugin, whatever it gives.
+        self.install(package="second-package")
+        self.register(
+            "first-package", f"vard.plugins.{INTERFACE}", "kit", "fake_kit:plugin"
+        )
+        (self.site / "fake_kit.py").write_text(GENERATES)
+        Path("vard.toml").write_text("[plugins.kit]\n")
+        stated = (
+            "vard.toml:1: the packages first-package and second-package each provide "
+            "a plugin named kit; uninstall all but one"
+        )
+        self.assertEqual(self.problem(), stated)
+        self.assertEqual(self.generate("kit"), (2, f"vard: {stated}\n"))
+        self.assertNotIn("fake_kit", sys.modules)
+
+    def test_two_generators_of_one_name_leave_a_file_to_check(self):
+        # Only `vard generate` needs to know which of the two to run.
+        for package in ("first-package", "second-package"):
+            module = f"fake_{package.replace('-', '_')}"
+            self.register(
+                package, f"vard.plugins.{INTERFACE}", "kit", f"{module}:plugin"
+            )
+            (self.site / f"{module}.py").write_text(GENERATES)
+        Path("vard.toml").write_text("[plugins.kit]\n")
+        Path("kit").mkdir()
+        Path("kit/terms.vard").write_text(TERMS)
+        self.assertEqual(self.check(), (0, ""))
+        stated = (
+            "vard: vard.toml:1: the packages first-package and second-package each "
+            "provide a plugin named kit; uninstall all but one\n"
+        )
+        self.assertEqual(self.generate("kit"), (2, stated))
+
+    def test_a_plugin_with_a_source_for_another_interface_has_no_generator(self):
+        self.install(interface=SOURCE_INTERFACE + 1)
+        Path("vard.toml").write_text("[plugins.kit]\n")
+        self.assertEqual(
+            self.generate("kit"),
+            (2, "vard: vard.toml:1: plugin kit has no generator\n"),
+        )
+
+    def test_one_package_provides_a_plugin_whatever_the_interface(self):
+        # The second package registers the name for another interface only. Its version
+        # for this one would be a second provider, so no message advises it.
+        stated = (
+            "vard.toml:1: the packages first-package and second-package each provide "
+            "a plugin named kit; uninstall all but one"
+        )
+        Path("vard.toml").write_text("[plugins.kit]\n")
+        self.install(package="first-package")
+        self.install(package="second-package", interface=SOURCE_INTERFACE + 1)
+        self.assertEqual(self.problem(), stated)
+        for info in self.site.glob("*.dist-info"):
+            shutil.rmtree(info)
+        for package, number in (("first", INTERFACE), ("second", INTERFACE + 1)):
+            group = f"vard.plugins.{number}"
+            self.register(f"{package}-package", group, "kit", "fake_kit:plugin")
+        self.assertEqual(self.generate("kit"), (2, f"vard: {stated}\n"))
+
+    def test_a_generator_s_number_says_nothing_of_a_source_s(self):
+        # A generator of a later number, and the source of the same package still reads.
+        module = self.install(package="vard-kit")
+        with (self.site / "vard_kit-1.0.dist-info/entry_points.txt").open("a") as f:
+            f.write(f"\n[vard.plugins.{INTERFACE + 1}]\nkit = fake_generator:plugin\n")
+        (self.site / "fake_generator.py").write_text(GENERATES)
+        self.addCleanup(sys.modules.pop, "fake_generator", None)
+        importlib.invalidate_caches()
+        Path("vard.toml").write_text("[plugins.kit]\n")
+        with mock.patch.object(plugin, "INTERFACE", INTERFACE + 1):
+            self.assertEqual(self.check(), (0, ""))
+            self.assertEqual(self.generate("kit"), (0, ""))
+        self.assertEqual(self.generate("kit")[0], 2)
+        self.assertNotIn(module, sys.modules)
+
+    def test_a_plugin_that_gives_a_source_only_has_no_generator(self):
+        module = self.install()
+        Path("vard.toml").write_text("[plugins.kit]\n")
+        self.assertEqual(
+            self.generate("kit"),
+            (2, "vard: vard.toml:1: plugin kit has no generator\n"),
+        )
+        self.assertNotIn(module, sys.modules)
 
 
 if __name__ == "__main__":

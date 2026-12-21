@@ -11,7 +11,7 @@ from pathlib import Path
 from fixtures import model_file
 from test_model_scenarios import Case, failed_lines
 
-from vard import app_snapshot, application, asked
+from vard import app_snapshot, application, asked, drive
 from vard.prepared import Prepared
 from vard.schema import Schema
 from vard.snapshot import SnapshotError
@@ -199,6 +199,21 @@ class Scenarios(Case):
             failed_lines(out), ['then after.items == {Item(sku: "a", owner: "ann")}']
         )
         self.assertIn("an evaluation error", out)
+
+
+class Drive(unittest.TestCase):
+    def test_a_send_command_reports_a_row_without_a_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "actions.vard"
+            path.write_text(ACTIONS)
+            schema = Schema(application.load(str(path)))
+            program = asked.event(Prepared(schema), "claim")
+        stated = {"owner_of": [["a", "ann"], ["b", "bo"]]}
+        reported = {"owner_of": [["a", None]]}
+        self.assertEqual(
+            drive.merged(schema, program.hosts, stated, reported),
+            {"owner_of": [["b", "bo"], ["a", None]]},
+        )
 
 
 if __name__ == "__main__":

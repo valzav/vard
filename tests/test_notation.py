@@ -86,7 +86,7 @@ class InAProject(ProjectCase):
                 self.assertEqual(out.splitlines()[0], f"notation: {NOTATION}")
 
     def test_a_project_without_the_key_is_a_problem_that_lists_the_changes(self):
-        for argv in (("check",), ("check", "app.vard"), ("scenarios",)):
+        for argv in (("check",), ("check", "app.vard"), ("scenarios",), ("cases",)):
             with self.subTest(argv=argv):
                 code, out, err = self.run_in(
                     {"vard.toml": toml(""), "app.vard": APP}, ".", *argv

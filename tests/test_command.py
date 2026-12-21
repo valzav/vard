@@ -194,8 +194,8 @@ class CommandsOfVard(Case):
         self.assertNotIn("vard-more", out)
         self.assertNotIn(module, sys.modules)
 
-    def test_the_settings_of_an_added_command_are_not_read(self):
-        # `[drive]` holds settings of a command that another package adds (vard.project).
+    def test_the_settings_of_vard_drive_are_read_by_that_command_alone(self):
+        # `vard drive` reads and checks `[drive]` (vard.settings, vard.project).
         Path("vard.toml").write_text('[drive]\nload = 1\nanother = "word"\n')
         self.assertEqual(self.vard("check", "app.vard")[0], 0)
 

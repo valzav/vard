@@ -1,6 +1,8 @@
 # The vard command
 
-`vard` checks Vard sources, runs scenarios, decides attempts for hooks, checks an implementation's transitions, reads a model's state from a host's database, prints what a file must meet, and prints where its documents are. [language-reference.md](language-reference.md) describes the language that these commands read. An installed package can add commands of its own ([Commands of other packages](#commands-of-other-packages)).
+`vard` checks Vard sources, runs scenarios, decides attempts for hooks, checks an implementation's transitions, reads a model's state from a host's database, runs a model's scenarios against an implementation, prints the cases that a project's interface and scenarios state, prints the plan of a project's journeys on its interface, writes the files of a plugin's generator, compares a model with a host's database tables and JSON Schemas, prints what a file must meet, prints a project's files and what they declare as a graph, and prints where its documents are. [language-reference.md](language-reference.md) describes the language that these commands read. An installed package can add commands of its own ([Commands of other packages](#commands-of-other-packages)).
+
+`vard drive`, `vard cases`, `vard journeys`, `vard generate`, `vard compare`, and `vard graph` are not settled: a version may change them without notice.
 
 ## Contents
 
@@ -12,7 +14,13 @@
 - [vard decide](#vard-decide)
 - [vard verify](#vard-verify)
 - [vard snapshot](#vard-snapshot)
+- [vard drive](#vard-drive)
+- [vard cases](#vard-cases)
+- [vard journeys](#vard-journeys)
+- [vard generate](#vard-generate)
+- [vard compare](#vard-compare)
 - [vard requirements](#vard-requirements)
+- [vard graph](#vard-graph)
 - [vard docs](#vard-docs)
 - [Commands of other packages](#commands-of-other-packages)
 - [Snapshot formats](#snapshot-formats)
@@ -23,13 +31,17 @@
 | Tool | Needed for |
 |---|---|
 | Python 3.13 or later, and [uv](https://docs.astral.sh/uv/) | Every command. |
-| A Postgres server | `vard snapshot` without `--sqlite`, which reads from it. Python's `sqlite3` reads a SQLite file. |
+| A Postgres server | `vard snapshot` without `--sqlite`, and `vard drive` with `map` and without `sqlite` in `[drive]`, which read from it. Python's `sqlite3` reads a SQLite file, and a `read` command of `[drive]` needs no database. |
 
 When `uv` installs the package, it builds the parser table: the parser of the grammar `src/vard/vard.lark`, which each command that parses a file reads from the package, and none builds. `uv` builds the table again when the grammar, `src/vard/grammar.py`, or `hatch_build.py` changes. The build needs no compiler. A command reads the table when it first parses a file. One that finds no table, a table that it cannot read, or a table that was built from another grammar, from another text of `src/vard/grammar.py`, or with another version of Lark, parses nothing: it exits 2 and prints on stderr a message that says to reinstall Vard. The message names `uv sync --reinstall-package vard`, which does that in a uv project that installs Vard, as this repository is; an installation that another tool made is reinstalled with that tool. For `vard decide`, that is a refusal. Run every command through `uv` from the repository root:
 
 ```sh
 uv run vard check examples/shop/ui.vard
 ```
+
+`vard generate` needs what its plugin needs, and the plugin's document says what that is.
+
+`-o OUTPUT`, in `vard cases`, `vard journeys`, and `vard graph`, may also be written `--output OUTPUT`.
 
 ## Common option
 
@@ -50,7 +62,13 @@ Every command except `vard docs`, which reads no file of a project, reads the ne
 | `decide` | The attempt is admitted, or with `--state` the state is valid. | | Refused, a mismatch, an evaluation error, or any failure to decide. |
 | `verify` | The transition conforms. | It does not conform. | It could not be checked. |
 | `snapshot` | The snapshot is printed. | | The state could not be read. |
+| `drive` | Every line passes, is known to fail, or is planned, or with `--cases` every case that runs. | A line or a case fails: the implementation and the model differ, or the interface did not perform a case; or a line or a case that `[[drive.failing]]` marks passes; or a line of a scenario of a planned event passes. | A line, a case, or a file could not be checked, the folder has no project, the project has no `[drive]`, a mark of `[[drive.failing]]` names no line or more than one, a line of a scenario of a planned event, or a file that the run of the project does not run, or with `--cases` the project has no perform command, or neither a case nor a journey with a check; or a usage error, such as `--cases` with a file. |
+| `cases` | The plan is printed or written, also when it lists events or codes without a case. | | A file does not check, a pattern of `[project]` finds no file, a state of a file with a scenario of an event is one that Vard cannot run yet, the folder has no project, or a file could not be written. |
+| `journeys` | The plan is printed or written, also when a step has no way. | | A file does not check, a pattern of `[project]` finds no file, the folder has no project, or a file could not be written. |
+| `generate` | The files of the plugin's generator are written. | | The generator reports a place that it cannot read or map, the folder has no project, `[plugins]` does not name the plugin, the plugin cannot run, or a file could not be written. |
+| `compare` | Everything matches. | A difference. | The comparison could not run. |
 | `requirements` | The requirements are printed. | | A file, a parent, an imported name, or an imported rule cannot be found, a file does not parse, or the walk of the imported descriptions passes Python's limit of nested calls. |
+| `graph` | The graph is printed or written. | | A file does not check, a pattern of `[project]` finds no file, the folder has no project, or a file could not be written. |
 | `docs` | The paths are printed. | | The installation holds no documents. |
 
 A command that parses a file also exits 2, whatever the table says of that code, when the installation holds no parser table that it can use ([Prerequisites](#prerequisites)).
@@ -360,6 +378,739 @@ uv run vard decide examples/shop/actions.vard state.json --state
 
 The command reads the states of the built model, the model without the declarations that a mark `planned` covers ([language-reference.md §10.6](language-reference.md#106-planned-declarations)): the database holds no table of a planned state and no column of a planned field. So the map gives no query of a planned state, and no query names a column of a planned field; a map that does is an error, as one that names a state or a column that the model lacks. The change that builds a declaration removes its mark and adds its query or its column to the map.
 
+## vard drive
+
+```text
+vard drive [FILE.vard]
+vard drive --cases
+```
+
+Runs the scenarios of a model against the project's implementation. For each scenario of an event ([language reference §11](language-reference.md#11-scenarios)), the implementation performs the attempts that the scenario states, on the states that it states, and the check of the event's transition judges what the implementation did, as [vard verify](#vard-verify) judges one transition. The command also runs each journey with a check as one chain of attempts on the state that the implementation carries from step to step ([The steps of a journey](#the-steps-of-a-journey)).
+
+- **`FILE.vard`**: runs the file's scenarios of events and its journeys with a check.
+- **No file**: runs those of every file that `[project]` of `vard.toml` lists.
+- **`--cases`**: runs the cases of the project's interface, each through its element, and then each journey with a check, each step through its element. [The cases of the interface](#the-cases-of-the-interface) and [A journey through the interface](#a-journey-through-the-interface) describe this run.
+
+`[drive]` of `vard.toml` names what the project supplies, with each path relative to the folder of `vard.toml`. `vard drive` reads and checks the table. Every other command leaves it unread, so `vard check` reports no problem of it:
+
+```toml
+[drive]
+map = "maps/state.toml"
+load = ["node", "scripts/drive.mjs", "load"]
+send = ["node", "scripts/drive.mjs", "send"]
+perform = ["node", "scripts/perform.mjs"]
+sqlite = "drive.db"
+
+[drive.codes]
+customer_missing = "NOT_FOUND"
+not_permitted = "FORBIDDEN"
+
+[[drive.failing]]
+file = "specs/actions_scenarios.vard"
+scenario = "Moving a customer changes only its stage"
+line = 'refused customer_missing if id == "missing"'
+reason = "ROAD-06"
+```
+
+- **`map`** is the state map of [vard snapshot](#vard-snapshot). One map serves every file of the project, so it may give the query of a state that a file's scenarios do not reach.
+- **`read`**, in place of `map` and `sqlite`, is the project's command that prints the state, for an implementation whose state is not a database that a map can query, such as a folder of files. It gets `{}` on stdin and prints the snapshot of a loaded state, `{"state": ...}`, as `vard snapshot` prints it. Vard checks the state against the model as it checks a state that a map reads, and drops a state that a file's model does not hold. As in a map's database, each JSON number of the output must be exact, and each object names a key once. A text of the snapshot holds any character, a tab and a line break too. A quoted text of a scenario holds no line break, because it ends on its line ([language-reference.md §1.4](language-reference.md#14-names-and-literals)). So a field that holds a whole file, whose text a scenario states, holds it escaped: a tab as `\t`, a line break as `\n`, and a backslash as `\\`. The load command unescapes each such text before it writes the file, and the read command escapes the text that it reads, so the state read equals the state loaded. The model and its scenarios then state the escaped text; in a scenario's quoted text, a backslash escapes the next character, so an escaped line break is written `\\n`. A digest of the file does not work: a load command cannot write a file from its digest. `[drive]` needs one of `map` and `read`; both, `read` with `sqlite`, and a key other than those here are errors.
+- **`load`** and **`send`** are the project's two commands, each a program and its arguments. Vard runs a command without a shell, in the folder of `vard.toml`, with the environment of `vard drive`. A command reads one JSON document on stdin.
+- **`perform`**, optional, is the project's command that performs a case of the interface. Only `vard drive --cases` runs it.
+- **`sqlite`** names the SQLite file that holds the state, which the map reads. With a map and without `sqlite`, the state is read from Postgres through the PG environment variables, as `vard snapshot` reads it without `--db`. `[drive]` takes no connection string, so `vard.toml` holds no password.
+- **`[drive.codes]`** gives the implementation's text for a refusal code. The text of a code that the table does not name is the code's own name. Several codes may have one text.
+- **`[[drive.failing]]`** marks a line that the implementation is known to fail, one table for each line: `file`, relative to the folder of `vard.toml`, `scenario`, the scenario's name, `line` for a `refused` or a `never` line, and `reason`, such as the item of the project's roadmap that will fix it. [Lines known to fail](#lines-known-to-fail) describes how a run finds and holds them.
+
+The command starts neither the implementation nor its database, and it holds no credentials: the send command, or with `--cases` the perform command, chooses those of an attempt's actor.
+
+The read command must stand apart from the code under test. With a map, Vard reads the store itself. With a read command, the project reports its own state, and a read command that uses the implementation's own parser shares the parser's defects: a record that the parser drops is missing from both the state and the report, and no scenario sees it. Vard cannot enforce the separation.
+
+### One attempt
+
+An attempt runs in four steps:
+
+1. **Load.** The load command gets `{"state": ..., "host": ...}`: a state and host values, as the snapshot of a loaded state that `vard decide --state` takes. It makes the implementation hold exactly this state, and it arranges each host value that it can arrange: for `given has_reviews(lamp) == true`, it writes a review of that product. It exits 0 when the state is loaded.
+2. **Read.** Vard reads the state with the map, or with the read command. The state read must equal the state that was loaded, compared as the model's values, so that two spellings of one moment are equal. This step makes the run a run of the scenario: after a load that drops a record, no line can pass on another state.
+3. **Send.** The send command gets `{"state": ..., "host": ..., "attempt": ...}`, the [application snapshot](#application-snapshots) of the attempt. It performs the attempt, and prints its answer on stdout as one JSON object. An attempt without an actor is sent without credentials.
+4. **Check.** Vard reads the state again and runs the check of the event's transition, as `vard verify` does. When the answer lists the effects that the implementation performed, they must be the effects that the model reports for the attempt, in any order.
+
+The answer of the send command holds exactly one of `response` and `refused`, and no key other than those below; an answer with another key is not an answer, and its line is not checked:
+
+- **`"response": {...}`**: the implementation accepted the attempt. The value has the form of the `response` of a [transition snapshot](#transition-snapshots), and is `{}` for an event that returns nothing.
+- **`"refused": "TEXT"`**: the implementation refused the attempt. TEXT is the implementation's own word for the refusal.
+- **`"host": {...}`**, optional: host values as the implementation had them. Each replaces the scenario's value as a scenario's own `given` line replaces a shared one: a value by its name, and a row of a host function that the event reads by its arguments, compared as the model's values. A row whose value is `null` states that a function of an optional type had no value for those arguments, as in a snapshot.
+- **`"effects": [...]`**, optional: the calls that the implementation performed, in the form of the `effects` of a [transition snapshot](#transition-snapshots), such as `["log_activity(1)"]`. An answer without the key states nothing about the effects, and they are not compared. `[]` states that the implementation performed none, as a refused attempt must.
+
+`host` is for a value that the server chooses. The project either holds the value still, as a send command does that sets the clock to the `now` it was given, or reports it, as one does that takes `now` from the `created_at` of a new record. A reported value must be of a host value that the model declares. Vard checks the form of one that the event reads, as it checks a snapshot's, and does not check that the implementation had it.
+
+### The lines of a scenario
+
+Three kinds of lines run against the implementation, as `vard scenarios` runs them against the model. The `then` lines and an `effects` line are not compared, and the counts of the output leave them out: the model's rules judge the state, the response, and the effects that were observed.
+
+- **The correct case**, at the `when` line, is one attempt. It passes when the model admits the attempt on the state read and the host values, the implementation accepted it, and the transition conforms, with the effects that the answer lists. The `then` lines are not compared: the implementation may choose other values than the scenario wrote, such as a new record's identity, so the model's rules judge the transition that was observed. `vard scenarios` checks the `then` lines against the model.
+- **A `refused CODE if CHANGE` line** is one more attempt, with its own load. It passes when the model refuses the attempt with CODE, the implementation refused it with the text of CODE, and the transition conforms, which means that the state did not change and that the answer lists no effect.
+- **A `never` line** is a control of the check: it shows that the run can fail. Vard makes the line's change to the state that the implementation left after the correct case, gives that state to the load command, and reads it back with the map or the read command. The state read must equal the changed state, so a map or a read command that does not read the change, such as one that reads a field as a constant, fails here. The check of the correct case's transition with that state must then report a mismatch.
+
+A `refused` or a `never` line is not run when the correct case of its scenario did not pass, since it would pass or fail for the wrong reason.
+
+Two limits follow from how a `never` line runs. A line that changes a record of the correct result, or a field of one, cannot be applied when the implementation chose the record's identity: the state after the event holds that record under another identity. A line that adds a record, or states a whole state, has no such limit. A changed state that the database refuses to hold fails the load. Each such line is a line that could not be checked.
+
+```sh
+cd tests/fixtures/crm && uv run vard drive specs/actions_scenarios.vard
+```
+
+Against an implementation that moves every customer, not only the one that the attempt names, the command prints:
+
+```text
+specs/actions_scenarios.vard
+PASS   Creating a customer adds one record under the new id
+PASS   Editing a customer replaces its fields
+PASS   Deleting a customer removes only that record
+FAIL   Moving a customer changes only its stage
+      specs/actions_scenarios.vard:30: when move_customer(id: "c1", stage: "proposal") by user
+          failed: does not conform: admitted; mismatch at specs/data.vard:26
+      specs/actions_scenarios.vard:32: never after.customers["c1"].name == "Ada King"
+          not run: the correct case did not pass
+      specs/actions_scenarios.vard:33: never after.customers["c2"].stage == "closed"
+          not run: the correct case did not pass
+      specs/actions_scenarios.vard:34: refused customer_missing if id == "missing"
+          not run: the correct case did not pass
+      specs/actions_scenarios.vard:35: refused not_permitted if missing actor
+          not run: the correct case did not pass
+PASS   Resetting the data replaces the customers with the seed
+
+4 of 5 scenarios pass; 8 of 13 lines pass; 4 not run
+```
+
+The output names each file and marks each scenario, and shows each line that did not pass with its status and why. The last line counts the scenarios and the lines that pass, and the lines that were not checked or not run.
+
+- **`PASS`**: the correct case and every `refused` and `never` line of the scenario pass.
+- **`FAIL`**: a line has the status `failed`, which means that the implementation and the model differ, or the status `passed unexpectedly` ([Lines known to fail](#lines-known-to-fail)).
+- **`ERROR`**: a line has the status `not checked`. A command failed or did not start, the answer is not an answer, the state could not be read, the state read after a load is not the state loaded, a value of the answer has no snapshot form, a `never` line's change cannot be made, or the run crashes. It outweighs `FAIL`.
+- **`KNOWN`**: one or more lines have the status `known to fail`, and each other line passes or was not run ([Lines known to fail](#lines-known-to-fail)).
+- **`PLAN`**: one or more lines have the status `planned`, and each other line passes or was not run ([Planned events](#planned-events)).
+- **`SKIP`**: the scenario was not run, because the transition of its event is one that Vard cannot run yet ([language reference §13](language-reference.md#13-what-vard-cannot-run-yet)), so nothing can check it.
+
+The exit code is 2 when a line could not be checked, even when another line fails. It is also 2 when a file does not check, the file given holds no scenario of an event and no journey with a check, no listed file holds either, the project has no `[drive]`, or a mark of `[[drive.failing]]` names no line, more than one, or a file that the run of the project does not run; a run of the project skips a listed file without either. It is 1 when a line fails or passes unexpectedly. A scenario or a journey that was not run does not change the exit code, and neither does a line that is known to fail or planned.
+
+[tests/fixtures/crm](../tests/fixtures/crm) is a project with `[drive]`: [drive/crm.py](../tests/fixtures/crm/drive/crm.py) implements its events over SQLite and holds its commands.
+
+### The steps of a journey
+
+A journey with a check ([language reference §12.3](language-reference.md#123-a-journey-that-runs)) runs after the scenarios of its file, as one chain of attempts. [vard scenarios](#journeys) runs the same journeys against the model alone. Here the implementation carries the state from step to step, so the run shows what no scenario of one event can: that the implementation takes each step on the state that its own steps before left.
+
+1. **Load, once.** The load command gets the state and the host values that the `given` lines before the first step state, and Vard reads the state back, as in the first two steps of [one attempt](#one-attempt). Nothing is loaded after that.
+2. **Each `does` step of an event** is one attempt. The send command gets the state as Vard last read it, the host values that hold at the step, and the attempt. Vard reads the state again and checks the transition. The state read after a step is the state before the next step.
+
+Three things follow from a run without a load between the steps:
+
+- **An argument `NAME.FIELD`** is the value that the implementation answered at the step with `as NAME`, and not the value that the journey states for that response. A journey that adds a record and then moves it moves the record under the identity that the implementation chose.
+- **A block under `elsewhere`** changes host values from the next step on, and no load arranges them. The send command of each later step gets them in `host`, and it arranges each one that it can arrange before it performs the attempt, as the load command does. When it does not, the implementation acts on another value than the model reads, and the step fails wherever the transition depends on the value. A value that the answer reports in `host` holds for the check of its own step alone.
+- **The checks are not compared.** A `then` line, the value of a `sees` step, and a `given` line under a `does` step state values that the journey chose, such as the identity of a new record, and the implementation may choose others. The model's rules judge each transition that was observed, and `vard scenarios` checks the journey's own values against the model.
+
+A step passes as the correct case of a scenario does: the model admits the attempt on the state read and the host values, the implementation accepted it, and the transition conforms. A `sees` step, a `does` step of an action, and an `elsewhere` step are not run, and the counts leave them out. After a step that did not pass, each later step of the journey is not run: it would run on a state that the journey does not describe.
+
+```sh
+cd tests/fixtures/crm && uv run vard drive specs/journeys.vard
+```
+
+Against an implementation whose move finds a customer only under an identity as short as a scenario writes one, every scenario of an event passes, because each loads its customers under `c1` and `c2`. The journey moves the customer that the implementation added, and the command prints:
+
+```text
+specs/journeys.vard
+FAIL   A user adds the first customer and moves it to the demo
+      story "F2", milestone "sales/first-demo"
+      specs/journeys.vard:23: does move_customer(id: created.new_id, stage: "demo"):
+          failed: the implementation refused the attempt with NOT_FOUND; does not conform: admitted; mismatch at specs/actions.vard:41
+PASS   A user starts again from the seed
+
+1 of 2 journeys pass; 2 of 3 lines pass
+```
+
+The output marks each journey as it marks a scenario. Under a journey that did not pass, it gives the journey's `story` and `milestone`, when the journey cites them, and then each line that did not pass. A line of a journey is a `does` step of an event, or the heading of a journey that is not run. The run counts the journeys and their lines on a line of their own, after the count of the scenarios. A journey without a check is not listed.
+
+- **`PASS`**: each `does` step of an event passes.
+- **`FAIL`** and **`ERROR`**: a step has the status `failed` or `not checked`, as a line of a scenario has.
+- **`SKIP`**: the journey was not run. The transition of one of its events is one that Vard cannot run yet ([language reference §13](language-reference.md#13-what-vard-cannot-run-yet)), or the journey has no `does` step of an event, so the implementation performs nothing of it.
+- **`PLAN`**: the journey reads a planned declaration, so it is not run ([Planned events](#planned-events)).
+
+No mark of `[[drive.failing]]` names a step of a journey: a step that fails makes the run exit 1 until the implementation or the specification changes. `vard drive --cases` runs the same journeys through the interface ([A journey through the interface](#a-journey-through-the-interface)).
+
+### Lines known to fail
+
+A project that adopts `vard drive` while its implementation still misses its model in known places marks those lines in `[[drive.failing]]`. The run then passes while those lines fail, and fails when anything else changes:
+
+```toml
+[[drive.failing]]
+file = "specs/actions_scenarios.vard"
+scenario = "Moving a customer changes only its stage"
+reason = "ROAD-06"
+```
+
+A mark names a line of a scenario that the run runs: the `when` line of the correct case, a `refused` line, or a `never` line. No mark names a step of a journey. A mark without `line` names the scenario's `when` line. A mark with `line` names the scenario's `refused` or `never` line whose text, without its indentation, is `line`, character for character, trailing spaces too. A TOML literal string, in single quotes, holds the double quotes of a line without escapes, as `line = 'refused customer_missing if id == "missing"'`. A line added or removed elsewhere in the file leaves the mark on its line. The `then` lines and an `effects` line are not run, and the effects are compared as part of the correct case, so a scenario whose effects the implementation misses marks its `when` line. The run judges a marked line as it judges any other, and the mark changes only what the result means:
+
+- **A marked line that fails** has the status `known to fail`, with the reason before why it failed. It does not change the exit code.
+- **A marked line that passes** has the status `passed unexpectedly`, and the exit code is 1. A mark never outlives the fix: the change that makes the implementation meet the line removes the mark.
+- **A marked line that could not be checked, or was not run**, keeps its status. A mark states that the implementation and the model differ, and such a line shows neither. A mark may name a line of a scenario whose transition Vard cannot run yet; the line is held once it runs.
+
+A mark hides no other line: an unmarked line of the same scenario runs and counts as usual. When the correct case of a scenario is known to fail, its `refused` and `never` lines are not run, as after any correct case that did not pass, so a mark on the `when` line holds the whole scenario. These lines do not change the exit code.
+
+With the mark above, against the implementation that moves every customer, the command prints:
+
+```text
+specs/actions_scenarios.vard
+PASS   Creating a customer adds one record under the new id
+PASS   Editing a customer replaces its fields
+PASS   Deleting a customer removes only that record
+KNOWN  Moving a customer changes only its stage
+      specs/actions_scenarios.vard:30: when move_customer(id: "c1", stage: "proposal") by user
+          known to fail: ROAD-06; does not conform: admitted; mismatch at specs/data.vard:26
+      specs/actions_scenarios.vard:32: never after.customers["c1"].name == "Ada King"
+          not run: the correct case did not pass
+      specs/actions_scenarios.vard:33: never after.customers["c2"].stage == "closed"
+          not run: the correct case did not pass
+      specs/actions_scenarios.vard:34: refused customer_missing if id == "missing"
+          not run: the correct case did not pass
+      specs/actions_scenarios.vard:35: refused not_permitted if missing actor
+          not run: the correct case did not pass
+PASS   Resetting the data replaces the customers with the seed
+
+4 of 5 scenarios pass; 8 of 13 lines pass; 1 known to fail; 4 not run
+```
+
+The command exits 0. Against the implementation as written, the line passes, and the command prints `passed unexpectedly: [[drive.failing]] gives it as known to fail, for ROAD-06; remove the mark` and exits 1.
+
+Before a file runs, each of its marks must name exactly one line. A mark whose scenario is no scenario of an event of the file, a mark whose `line` reads as no `refused` or `never` line of the scenario, and a mark whose `line` reads as two or more, are problems of the file, which then does not run: a mark that named the wrong line could hold a failure that it does not state. The exit code is 2. A mark of a file that the run of the project does not run is a problem of the run, with exit code 2. A run of one file holds and checks only the marks of that file. `vard scenarios` does not read `[[drive.failing]]`: the model must still pass every line.
+
+### Planned events
+
+A model may mark a declaration with `planned "ITEM"`: the implementation does not meet it yet ([language-reference.md §10.6](language-reference.md#106-planned-declarations)). The run then judges the implementation by what it holds today, and needs no change of the project's commands or of its map.
+
+- **A scenario of an event without the mark** runs on the built model, the model without the planned declarations. The state map gives no query of a planned state and no column of a planned field, the load command gets neither, and the check of the transition reads neither. A map whose query names a column of a planned field leaves each line unchecked, as a column that the model lacks does: the change that builds the field removes its mark.
+- **A scenario of a planned event** runs on the model of its item: the built model with the declarations that the marks of that item cover. That is what the implementation meets once the item is built, whatever other items are still planned. The mark changes what a result means, as a mark of `[[drive.failing]]` does:
+  - **A line that fails, or that could not be checked,** has the status `planned`, with the item before the reason. It does not change the exit code. An implementation that lacks an event often cannot answer the attempt at all, so a line that could not be checked counts as planned here, and not as an error.
+  - **A line that passes** has the status `passed unexpectedly`, and the exit code is 1: the implementation meets the line, so the change that built the event must remove its mark.
+  - **A line that was not run** keeps its status, as the `refused` lines of a scenario whose correct case is planned.
+- **A journey with a check** runs on the built model when it reads no planned declaration. A journey that reads one, in a line of its own or in a `given` line of its file, is not run: its heading has the status `planned`, with the line that reads the declaration. It does not change the exit code, and it never passes unexpectedly. Once the item is built and its marks are removed, the journey runs.
+- **When the model of the item cannot run,** the `when` line of each scenario of its events is `planned` with the reason. A map that gives no query of a planned state is one reason. Another is an item whose declarations read those of another item, so that its model does not check by itself.
+
+With a planned event `add_reminder` and its state `reminders`, which the map does not read, the command prints:
+
+```text
+specs/actions_scenarios.vard
+PASS   Creating a customer adds one record under the new id
+PASS   Editing a customer replaces its fields
+PASS   Deleting a customer removes only that record
+PASS   Moving a customer changes only its stage
+PASS   Resetting the data replaces the customers with the seed
+PLAN   Adding a reminder keeps it with its customer
+      specs/actions_scenarios.vard:47: when add_reminder(input: ReminderFields(customer: ada, body: "Call back")) by user
+          planned: ROAD-07; drive/state.toml: states.reminders must give the state's query, and only it; a snapshot holds every state
+
+5 of 6 scenarios pass; 13 of 14 lines pass; 1 planned
+```
+
+The command exits 0. Once the implementation holds reminders and the map reads them, the line passes, and the command prints `passed unexpectedly: its event is planned for "ROAD-07", and the implementation meets this line; remove the mark `planned`` and exits 1.
+
+A mark of `[[drive.failing]]` that names a line of a scenario of a planned event is a problem of the file, which then does not run: the mark `planned` already holds those lines. With `--cases`, the run reports it when the file has a case, as it does each other problem of a mark ([The cases of the interface](#the-cases-of-the-interface)): the run without the option reports it in every file.
+
+Only a planned event has lines that a run can see pass. A mark of an entity, a field, a state, an element, or a rule that outlives its item shows in no run: the list of [vard check](#vard-check) shows the marks that remain.
+
+With `--cases`, the run reads the built model alone, as [vard cases](#vard-cases) does: a planned element is no element of the plan, and a planned event has no case.
+
+### The cases of the interface
+
+With `--cases`, the command runs the cases of the plan that [vard cases](#vard-cases) prints, in place of the lines of the scenarios. Each case goes through its element: the project's perform command performs the case on the implemented interface, as a command does that opens the page in a browser and makes the gesture. The option takes no file, because the plan is the plan of the project. The project needs `perform` in `[drive]`, and a plan with a case or a listed file with a journey that has a check. After the cases, the command runs each such journey ([A journey through the interface](#a-journey-through-the-interface)).
+
+A case runs when a state of a scenario leads to its outcome:
+
+- **An admitted case** runs as the correct case of its scenario runs.
+- **A refused case that a `refused` line gives**, which is a case with `deviation`, runs as that line runs, with the state, the host values, and the arguments of the line. It is not run when the admitted case of the same element and scenario did not pass.
+- **Such a case with `shown`** runs from a view of another state than the one that the attempt meets, as [below](#a-view-of-another-state).
+- **A refused case that answers with a code** is not run: no line states a state that leads to the code.
+
+The `never` lines are not run with `--cases`. They are controls of the check of a transition, and the run without the option runs them.
+
+A case at a line that `[[drive.failing]]` marks is held as the line is: a case that fails is known to fail, and one that passes passed unexpectedly. Each mark of a file with a case must name exactly one line, as without the option, and the file does not run otherwise. A mark may name a `never` line, which has no case, and a mark of a file without a case is not checked; the run without the option checks both.
+
+A case runs in the four steps of [one attempt](#one-attempt), with the perform command in place of the send command. The perform command gets `{"elements": [...], "case": {...}}` on stdin: the elements of the plan, and the one case, as the plan holds them. It opens the interface on the state that was loaded, makes the gesture that the case's path states, and prints its answer as one JSON object. The answer has the keys of the send command's answer, and one more:
+
+- **`response`** or **`refused`**: what the interface did with the attempt. The command reads it from the implementation's answer when the interface sent the attempt, and from the refusal that the interface shows when its own check stopped the attempt.
+- **`host`** and **`effects`**, optional, as the send command gives them.
+- **`"problems": [...]`**, optional: each way in which the interface did not perform the case, as text, such as `"the table still shows Ada Lovelace"`. The case fails with these texts, beside what the check of the attempt finds. An answer with a problem may hold neither `response` nor `refused`, as when the page has no such button. Such an answer holds no `host` and no `effects`. The case then fails with the problems alone, and no transition is judged.
+- **`"stopped": true`**, in place of `response` and `refused`: the interface's own check stopped the attempt, so the interface sent no event and no implementation answered it. A form that the browser does not submit while a required field is empty stops the attempt of `refused name_not_addressable if tenant == ""`, and shows no code. Vard then judges the transition as a refusal: the model must refuse the attempt with the line's code, and the state read must be the state before, but no text of a code is compared. In an admitted case, the answer fails the case. Such an answer holds no `host` and no `effects`; it may hold `problems`. The perform command decides when the interface stopped an attempt, because Vard knows no check of a form.
+
+Vard judges the attempt and the transition, as for a line of a scenario. The perform command judges the interface, because Vard knows no gesture and no page: whether each view shows the state after an admitted case, and whether the page shows the refusal of a refused case, is the command's to check and to list in `problems`. The command exits with another code than 0 only for what it could not do for its own reasons, such as a browser that did not start. The case is then not checked.
+
+```sh
+cd tests/fixtures/crm && uv run vard drive --cases
+```
+
+Against the implementation that moves every customer, the command prints:
+
+```text
+specs/actions_scenarios.vard
+PASS   Creating a customer adds one record under the new id
+PASS   Editing a customer replaces its fields
+PASS   Deleting a customer removes only that record
+FAIL   Moving a customer changes only its stage
+      specs/ui.vard:55: PipelineBoard, on_drop
+      specs/actions_scenarios.vard:30: when move_customer(id: "c1", stage: "proposal") by user
+          failed: does not conform: admitted; mismatch at specs/data.vard:26
+      specs/ui.vard:55: PipelineBoard, on_drop
+      specs/actions_scenarios.vard:35: refused not_permitted if missing actor
+          not run: the correct case did not pass
+PASS   Resetting the data replaces the customers with the seed
+specs/journeys.vard
+PASS   A user adds the first customer and moves it to the demo
+PASS   A user starts again from the seed
+
+4 of 5 scenarios pass; 5 of 7 cases pass; 1 not run
+2 of 2 journeys pass; 3 of 3 lines pass
+
+Codes that no `refused` line reaches through the element:
+   specs/ui.vard:20: button, sends reset_customers: not_permitted
+   specs/ui.vard:35: button, sends delete_customer: not_permitted
+   specs/ui.vard:40: NewCustomerForm, sends create_customer: not_permitted
+   specs/ui.vard:47: EditCustomerForm, sends update_customer: customer_missing, not_permitted
+   specs/ui.vard:55: PipelineBoard, on_drop move_customer: customer_missing
+```
+
+The output has the form of the run without the option. It marks each scenario by the cases that it gives, and shows each case that did not pass with its element and the slot that sends, before the line of the scenario. After the files, one line counts the scenarios and their cases. The journeys with a check follow the scenarios of their file, and the next line counts them ([A journey through the interface](#a-journey-through-the-interface)). Both journeys pass here: each holds one customer, so a move of every customer moves that one alone.
+
+After the counts, the output lists, for each element and event, the codes that have a refused case in the plan and that no `refused` line reaches through the element. A code is reached when a case of a `refused` line with that code stands in the plan, whether it passes or not. A code with parameters has no refused case, so no line reaches it, and it stands in the next count and not in this list. When the plan lists events or codes without a case, the output gives their numbers, and `vard cases` gives each reason. Neither the list nor the numbers change the exit code: the project decides by writing a line or not.
+
+The perform command of [tests/fixtures/crm](../tests/fixtures/crm) stands for an interface, which the project does not implement: it sends the attempt that the case's element must send. For a case with `shown`, it first stores the case's state. It holds the host values of each case before it sends the attempt, as the project's send command does.
+
+### A view of another state
+
+A case with `shown` is the case of a `refused` line whose state the element cannot act on, as when another user removed the customer of a row ([Cases](#cases)). The interface shows one state, and the implementation holds another when the attempt arrives. The case runs in these steps:
+
+1. Vard loads the state and the host values of `shown`, and reads the state back, as for any case.
+2. The perform command opens the interface, which shows that state. It then stores the case's `state` and `host`, as the load command does, and makes the gesture.
+3. Vard reads the state, and the check of the transition judges the transition from the case's `state`, as the case states it: Vard cannot read the state while the command runs. The model must refuse the attempt with the line's code, the answer must be `refused` with the text of the code, and the state read must be the case's `state`, because a refused attempt preserves the state.
+
+A perform command that stores no state fails the case: the implementation then accepts the attempt, or the state read is not the case's `state`. What the interface shows after such a refusal, the perform command judges as the project's specification states it.
+
+### A journey through the interface
+
+With `--cases`, the command also runs each journey with a check of the listed files, after the cases. The run is the chain of [The steps of a journey](#the-steps-of-a-journey), with the perform command in place of the send command: Vard loads the state once, loads nothing between the steps, gives an argument `NAME.FIELD` the value that the implementation answered, and does not compare the journey's checks. Each `does` step of an event goes through the element that the plan of [vard journeys](#vard-journeys) names for it.
+
+- **The plan is the plan of the built model.** `vard journeys` reads the whole model, and the implementation meets the built model ([Planned events](#planned-events)). The run therefore reads the plan of the journey against the elements of the plan of `vard cases`, which holds no planned element. A step that only a planned element performs has no element in this run.
+- **The perform command gets one case for each step**, in the form of the case of a scenario: `{"elements": [...], "case": {...}}`. Vard builds the case when the step runs, for the step's element and the step's attempt, on the state that it read after the step before. The case has `journey` in place of `scenario`, with the `title`, the `file`, and the `line` of the journey. It has `state`, the state that Vard read before the step, in the form in which every case holds its state, so that a key that the path names is a key of that state. It has `host`, the host values at the step, `path`, the elements from a start of the interface to the step's element with the values that make the element send the attempt, `sends`, and `"outcome": "admitted"`. It has no `response` and no `after`, as the case of a scenario with `then admitted` has none.
+- **Each step opens the interface anew.** The path of the case starts at a start of the interface, as the path of every case does. The perform command does not take the way from the step before, which `vard journeys` gives as `leaves` and `enters`.
+- **The perform command loads nothing.** It performs the case on the state that the implementation holds. A block under `elsewhere` gives its host values to the steps after it, and they reach the implementation through the case's `host` alone, so the perform command arranges them before it makes the gesture.
+- **A `sees` step is not performed.** Neither is a `does` step of an action or an `elsewhere` step, and the counts leave all three out. The perform command judges what each view shows after a step, and lists what is wrong in `problems`.
+
+A step passes as an admitted case does. It fails with the texts of `problems`, beside what the check of the transition finds, and it fails when the answer is `"stopped": true`. After a step that did not pass, each later step of the journey is not run.
+
+A journey whose step the interface cannot perform as a case is not run through the interface. The step has the status `not run` with one of two reasons, the journey has the mark `SKIP` unless a step before failed or could not be checked, and the exit code does not change:
+
+- **`the plan of `vard journeys` gives this step no element`**, with the reason that the plan of the built model gives under `unserved`.
+- **`the element of this step gives the attempt no case`**, with the reason as `vard cases` gives it for an event without a case ([Uncovered](#uncovered)).
+
+Vard finds a step without an element, and an element that sends the event only by a slot that chooses its event with `if` or that it sets under `when`, before the load. No step of the journey is then performed, and each other `does` step of an event has `not run: a step of its journey was not run`. Every other reason depends on the values of the attempt or on the state that the implementation holds, as `the state before holds no record c1 of customers` for a button of a row, so Vard finds it when the step runs. The steps before it were then performed and judged, and each later step is not run.
+
+Against the implementation whose move finds a customer only under an identity as short as a scenario writes one ([The steps of a journey](#the-steps-of-a-journey)), every case passes, and the command prints after the scenarios:
+
+```text
+specs/journeys.vard
+FAIL   A user adds the first customer and moves it to the demo
+      story "F2", milestone "sales/first-demo"
+      specs/ui.vard:55: PipelineBoard, on_drop
+      specs/journeys.vard:23: does move_customer(id: created.new_id, stage: "demo"):
+          failed: the implementation refused the attempt with NOT_FOUND; does not conform: admitted; mismatch at specs/actions.vard:41
+PASS   A user starts again from the seed
+
+5 of 5 scenarios pass; 7 of 7 cases pass
+1 of 2 journeys pass; 2 of 3 lines pass
+```
+
+The output shows each step that did not pass with its element before the line of the step, and with the slot that sent the attempt when the element sent one. The journeys of a file follow its scenarios, and the journeys are counted on a line of their own, as without the option.
+
+## vard cases
+
+```text
+vard cases [-o OUTPUT]
+```
+
+Prints the plan of the interface cases that the project states, as JSON on stdout, or writes it to OUTPUT. A case is one scenario of an event ([language reference §11](language-reference.md#11-scenarios)) that is performed through one element that sends the event ([§8.5](language-reference.md#85-sending-events)): the scenario's state, the element, the values that make the element send the scenario's attempt, and the outcome. An admitted case has the result that the scenario states. A refused case has a code that the event can report. A runner in the project performs each case on the implemented interface, with a driver for each kind of element. [vard drive --cases](#the-cases-of-the-interface) runs the cases that a state of a scenario leads to against the implementation, through a command of the project. Vard writes no code of the project, and it knows no gesture: only the host knows the meaning of an element ([§7](language-reference.md#7-descriptions-and-elements)).
+
+The command reads every file that `[project]` of `vard.toml` lists, because the interface and the scenarios stand in different files. It checks each file as [vard check](#vard-check) checks it, without the rules of descriptions, so it needs no database. It takes each scenario as written and runs none: [vard scenarios](#vard-scenarios) checks the scenarios against the model. The same files give the same text, from whichever folder of the project the command runs.
+
+The command reads a file's scenarios of events as `vard scenarios` reads them, with the schema that gives each state its snapshot form. So Vard must be able to run the states of a file with a scenario of an event ([language reference §13](language-reference.md#13-what-vard-cannot-run-yet)): a state that is a list gives no plan, and the command names it.
+
+A file that does not check, and a pattern of `[project]` that finds no file, give no plan: a file that is left out would leave its cases out in silence. With `-o`, the command writes OUTPUT only when it has a plan, so a problem leaves OUTPUT as it was.
+
+The plan does not hold the actions of `on success` and `on refused` clauses, and it has no refused case for a code with parameters.
+
+The plan is the plan of the built model, the model without the declarations that a mark `planned` covers ([language-reference.md §10.6](language-reference.md#106-planned-declarations)): a runner performs a case on the interface that the implementation has today. So a planned element is no element of the plan, a planned event has no case, and `uncovered` does not list it.
+
+The plan has three parts: `elements`, `cases`, and `uncovered`.
+
+### Elements
+
+`elements` holds every element of the files, each once, in the order that the files are read. An element under a description or under an entry of one ([language reference §7.4](language-reference.md#74-an-element-under-a-description-or-an-entry)) is no element of an interface, and the plan does not hold it. An element has:
+
+- **`id`**: a number, by which a case names the element. It stays the same only while the files stay the same.
+- **`kind`**: the element's kind with the description that first holds it, as `UiKit.table`. **`specializes`** lists the kinds that this kind specializes, the nearest first.
+- **`name`** and **`parameters`**: those of a declared element.
+- **`file`** and **`line`**. A file is named from the folder of `vard.toml`.
+- **`inside`** and **`slot`**: the element whose lines write this one, and the slot of that element that holds it. A declared element has neither: a line that places or opens it names it in a slot's value. An element that a clause writes has `inside` and no `slot`.
+- **`when`**: true for an element whose line or declaration stands under `when`. **`conditional`** lists the slots that a line sets under `when`.
+- **`slots`**: each slot that the element sets, with its value. A slot of a list type holds a list, which is empty for a slot that is set to `[]`.
+
+| Value of a slot | In the plan |
+|---|---|
+| A quoted text without an insertion, a number, `true`, or `false` | The JSON value. A decimal number is a text, as a snapshot writes a decimal. |
+| A field of the subject | `{"field": NAME, "of": ENTITY, "label": TEXT, "type": TYPE}`. `of` is the entity or struct that declares the field, and `label` its display label, if it has one. `"optional": true` marks a type `T?`. `values` lists the values of an enum, each with its label. |
+| A state, also one that the file reads qualified, as `Data.items` | `{"state": NAME}` |
+| A parameter, a `let`, or a name that an element exposes, or a field of its value | `{"name": "row.id"}` |
+| An event | `{"event": NAME, "arguments": {...}}`, with each argument under its parameter's name. |
+| An action | `{"action": NAME}`, with `value`, or with `element` when the value names a declared element, and `arguments` when the action passes it arguments. |
+| An input | `{"input": NAME, "fields": [...]}`, with each field as in the second row. |
+| An element | `{"element": ID}`. For a declared element that the line names, `arguments` holds its arguments, `"reference": true` marks a slot marked `reference`, and `"when": true` a line under `when`. |
+| Any other value | `{"written": TEXT, "line": N}`: the line that writes it. |
+
+The last row holds what the plan does not resolve, such as a condition, a label, a sort key, a text with an insertion, and an `if`, so that no slot is left out.
+
+### Cases
+
+`cases` holds one admitted case for each slot of type `event`, and each scenario of its event that fits the element. After each admitted case stand its refused cases. This is the admitted case of the button "Delete" in [tests/fixtures/crm](../tests/fixtures/crm), with its records shortened:
+
+```json
+{
+  "scenario": {"name": "Deleting a customer removes only that record", "file": "specs/actions_scenarios.vard", "line": 21},
+  "state": {"customers": {"c1": {"name": "Ada Lovelace"}, "c2": {"name": "Grace Hopper"}}},
+  "host": {},
+  "path": [
+    {"element": 1},
+    {"element": 2, "slot": "content"},
+    {"element": 3, "slot": "items"},
+    {"element": 6, "slot": "content", "with": {"row": {"state": "customers", "key": "c1"}}},
+    {"element": 9, "slot": "row_buttons"}
+  ],
+  "sends": {"slot": "sends", "event": "delete_customer", "arguments": {"id": "c1"}, "actor": "user"},
+  "outcome": "admitted",
+  "response": {},
+  "after": {"customers": {"c2": {"name": "Grace Hopper"}}}
+}
+```
+
+- **`scenario`**: its name, its file, and its line.
+- **`state`** and **`host`**: the state before and the host values, as the snapshot of a loaded state holds them ([Application snapshots](#application-snapshots)), and as [vard drive](#vard-drive) gives them to the load command.
+- **`path`**: the elements from the start of the path to the element that sends, in order. Each step after the first has `slot`, the slot of the element before it that holds it. `"opened": true` marks a declared element that the action of that slot opens, or that a slot marked `reference` names: it is shown elsewhere. `with` gives each name that the element exposes the value that the gesture sets. `parameters` gives each parameter of a declared element its value. Either value is `{"value": V}`, or `{"state": S, "key": K}` for the record K of state S. A parameter may also hold `{"runner": true}`: its value is the runner's, as [below](#a-parameter-that-the-runner-chooses). A name in `with` may also hold `{"fields": {...}}`, the fields of an input that the gesture fills, as [below](#a-field-of-the-draft).
+- **`sends`**: the slot, and the attempt that the element must send: the event, the arguments, and the actor.
+- **`outcome`**: `admitted` or `refused`. An admitted case has `response`, the response fields that the scenario states, and `after`, the state after. A scenario that states `then admitted` states no result, so its case has neither. A refused case has `refusal`, and no result: a refused attempt preserves the state.
+
+A path starts at a declared element that no line places or opens, or at a declared element whose parameters no argument of the event decides. Where several lines place or open a declared element, the path takes the first in the files' order, unless a later one gives a path that starts where the runner chooses no value. So a path from the frame of an application, which nothing opens, comes before a path from a page whose parameters the runner chooses.
+
+A scenario fits an element when the element can send the scenario's attempt. The command reads each argument of the event as the element writes it:
+
+- A literal must equal the scenario's value, as values of the parameter's type: `1` equals `1.00` for a decimal.
+- A name that an element exposes, or that the declared element takes as a parameter, takes the scenario's value.
+- The identity of such a name's record, as `row.id`, selects the record with that identity in the state before. The name is an item of a slot that names a state, or a parameter whose type is an entity, and the key has one field. The state is the declaration that the element reads: a scenario whose file holds another state of the same name does not fit.
+- A field of an input that an element exposes, as `draft.tenant` of a form whose kind exposes `draft: partial input`, takes the scenario's value. The name then holds `{"fields": {...}}`: each field that an argument names, with its value. A field that the scenario states as `absent` holds `null`, and the gesture leaves the input empty. A field of the input that no argument names has no value in the case, and the gesture leaves it as the form shows it. A field of such a field, as `draft.address.city`, has no case. Each argument is read by its own form, so an event may take a field of the draft beside the identity of a parameter, as `set_token(a.agent, draft.service)`. An event that takes the draft whole and a field of it, as `put(draft, draft.name)`, has no case.
+- A parameter's value passes to the line that places or opens the declared element, and the line's argument is read by the same rules. Where several lines place or open the element, the first in the files' order whose path can be found is taken.
+
+An admitted case has one refused case for each code that its event can report ([language reference §8.5](language-reference.md#85-sending-events)). The refused case has the scenario, the state, the path, and the attempt of the admitted case. The runner answers the attempt with the code, and the interface must show the refusal. The command does not decide whether a state leads to the code. This is the first refused case of the button "Delete", without the parts that it shares with the case above:
+
+```json
+{
+  "outcome": "refused",
+  "refusal": {"code": "customer_missing", "message": "Customer not found", "at": []}
+}
+```
+
+- **`refusal`**: the code, and `message`, the code's label, if it has one. `at` lists each place whose rule reports the code: `{"parameter": P}` for a rule of parameter P, and `{"parameter": P, "field": F}` for a rule of field F that P keeps. It is empty for a code that only a `requires` line or the default deny reports.
+
+An admitted case has one more refused case for each `refused` line of its scenario that the element can perform. The case has the state, the host values, and the arguments that the line's change gives, and so the path's values that make the element send them. It has `refusal`, and `deviation`:
+
+- **`deviation`**: the `line` of the `refused` line, and what it changes: `"changed"` is `argument`, `state`, `host`, or `actor`. For an argument, `argument` names it. A change of the actor leaves the gesture as it is, and `sends` then has the line's actor, or none.
+
+#### A field of the draft
+
+This is the admitted case of the form `AddTenantForm` of the react plugin's [example](../plugins/react/tests/example), which sends `add_tenant(draft.tenant)`, with a scenario that adds the tenant `beta` to a state that holds `alpha`:
+
+```json
+{
+  "scenario": {"name": "The administrator adds a tenant, once", "file": "installation_scenarios.vard", "line": 6},
+  "state": {"tenants": {"alpha": {}}},
+  "host": {},
+  "path": [
+    {"element": 1},
+    {"element": 5, "slot": "content"},
+    {"element": 7, "slot": "toolbar"},
+    {"element": 8, "slot": "on_click", "opened": true, "with": {"draft": {"fields": {"tenant": "beta"}}}}
+  ],
+  "sends": {"slot": "sends", "event": "add_tenant", "arguments": {"tenant": "beta"}, "actor": "administrator"},
+  "outcome": "admitted",
+  "response": {},
+  "after": {"tenants": {"alpha": {}, "beta": {}}}
+}
+```
+
+The perform command opens the form through the button of the table's toolbar, types `beta` into the input of `tenant`, and submits the form. A `refused` line that changes the argument, as `refused tenant_on_list if tenant == "alpha"`, gives a case whose draft holds `{"tenant": "alpha"}`. A line that empties a required field, as `refused name_not_addressable if tenant == ""`, gives a case whose draft holds `{"tenant": ""}`, which the form itself may stop: its perform command then answers [`"stopped": true`](#the-cases-of-the-interface).
+
+A value that the element sends beside its event, and not as an argument, as the value of a secret's input, stands in no case: no scenario states it. The plan's `elements` holds the element of such an input, and the perform command gives it a value of its own.
+
+#### A parameter that the runner chooses
+
+A declared element may take a parameter that no argument of the event decides. The page of a tenant, `page TenantPage(tenant: text)`, reads one tenant's state, and its row buttons send that tenant's events with the row's identity, as `remove_person(row.person)`: the tenant goes beside the event, and a scenario of the tenant's rules names no tenant. The path of such a case starts at the element, and each of its parameters holds `{"runner": true}`. This is the first step of the case of the button "Remove" in [tests/fixtures/sites](../tests/fixtures/sites), whose page of a site takes the site:
+
+```json
+{"element": 1, "parameters": {"site": {"runner": true}}}
+```
+
+The perform command opens the element with a value of its own for each such parameter, such as the site or the tenant that its test set up, and loads the case's state as that site's or that tenant's. The line that opens the element elsewhere, as `open SitePage(row.site)` in a row of the sites, is not on the path. The rule holds for any declared element, as a form whose event reads none of its parameter. An element whose arguments decide some of its parameters and not all has no case.
+
+#### A view of another state of a row
+
+A `refused` line may change the state so that the element cannot perform the attempt: `refused customer_missing if before.customers == {grace}` states a state without the record `c1`, so the table has no row for the button "Delete". The element then sends the attempt only from a view of another state, and the scenario's own state is one that it can send it from. Such a line gives a refused case with `shown`:
+
+```json
+{
+  "state": {"customers": {"c2": {"name": "Grace Hopper"}}},
+  "host": {},
+  "shown": {
+    "state": {"customers": {"c1": {"name": "Ada Lovelace"}, "c2": {"name": "Grace Hopper"}}},
+    "host": {}
+  },
+  "outcome": "refused",
+  "refusal": {"code": "customer_missing", "message": "Customer not found", "at": []},
+  "deviation": {"line": 26, "changed": "state"}
+}
+```
+
+- **`shown`**: the state and the host values of the scenario, which the interface shows when the gesture begins. `state` and `host` are then the line's: what the implementation holds when the attempt arrives. The path and the attempt are those of the admitted case, so the path's records are records of `shown`.
+
+Any other `refused` line that the element cannot perform adds no case, by the rules above for a scenario that fits: `refused customer_missing if id == "missing"` names a record that the state does not hold, so the table has no row for it, and the line states no state on which the table has one. A line that leaves out an argument that the element writes, as `refused CODE if missing n` does, adds no case either: the plan has no form for a name without a value. Only a field of an input takes the value `null` for an argument that the line leaves out. The command does not know whether an element checks its values before it sends an event. The driver of the element's kind knows it.
+
+A `refused` line is taken as written, as a scenario is. For a code that the event cannot report, `refusal` holds the code as the scenario's file declares it, and `at` is empty. `changed` says what the line names, also when the line gives the value that the correct case has.
+
+### Uncovered
+
+`uncovered` holds every event that an element sends and that has no case, with the element, the slot, the event, the file, the line, and the reason. An entry with `code` names a code that the event can report and that has no refused case: a code with parameters, because the plan has no values for them. The reasons of an event are:
+
+- No scenario states an attempt of the event.
+- An argument has another form than the five above, such as a call of a function, a `let`, a field of a record that is not the identity, or a field of a field of an input.
+- Two arguments give one name two values, as an event that takes the draft whole and a field of it.
+- The scenario states no value for an argument that the element writes, other than a field of an input, or the element writes no argument that the scenario states. The plan has no form for a name without a value.
+- A literal differs from the scenario's value, or the state before holds no record with the identity. When the scenarios of the event have different reasons, the entry gives each.
+- The event's arguments decide some parameters of a declared element on the path and not all, no line places or opens a declared element whose parameters the arguments decide, or only a line inside the element does.
+- The element, an element on the path, the line that sets the slot, or the line that sets the collection of a name stands under `when`, or `if` chooses the event. The plan covers no condition.
+
+The command exits 0 also when `uncovered` holds an entry, and it then prints the number of events and the number of codes on stderr. The runner decides what an event or a code without a case means for the project.
+
+## vard journeys
+
+```text
+vard journeys [-o OUTPUT]
+```
+
+Prints the plan of each journey that the project states ([language reference §12](language-reference.md#12-journeys)) against the project's interface, as JSON on stdout, or writes it to OUTPUT. For each step, the plan names the element that performs it, and how a person comes to that element from where the step before left them: the elements that the person leaves, and those that the person enters. The agent that changes the interface files reads the plans before and after a change, and compares two layouts on the same journey. Vard knows no gesture, so the plan counts no unit: a reader counts the pages, the tabs, the forms, and the fields from the kinds of the elements.
+
+The command reads every file that `[project]` of `vard.toml` lists, and checks each as [vard cases](#vard-cases) checks it, without the rules of descriptions. It reads no scenario, so it needs no database. A file that does not check, and a pattern of `[project]` that finds no file, give no plan. With `-o`, the command writes OUTPUT only when it has a plan.
+
+The command exits 0 also when a step has no way, and it then prints the number of such steps and of the steps `elsewhere` on stderr. No length of a way fails a journey: the plan compares, and the reader judges.
+
+The plan reads the whole model, with the declarations that a mark `planned` covers ([language-reference.md §10.6](language-reference.md#106-planned-declarations)): a session that designs a roadmap item reads the plan of a journey before any code exists. So `elements` holds a planned element too, which the plan of `vard cases` leaves out. A planned declared element, and each element inside it, has `"planned": ITEM`, with the item of the mark that covers it.
+
+The plan has two parts: `elements`, as `vard cases` prints them ([Elements](#elements)), and `journeys`, one entry for each journey in the order that the files are read. A journey has its `title`, its `file` and `line`, its `actor`, `story` and `milestone` where it cites one, `start` if it names one, and `steps`. `story` and `milestone` hold the texts of the journey's lines `story` and `milestone`, as `"story": "F2"` and `"milestone": "sales/first-demo"`: Vard reads no file of stories and no map, so a program that reads the plan compares them. `start` holds the element, and `parameters`, each parameter of the element with `{"runner": true}`: its value is the reader's to choose.
+
+This is the plan of the first journey in [tests/fixtures/crm](../tests/fixtures/crm), with its elements left out:
+
+```json
+{
+  "title": "A user adds a customer and moves it to the demo",
+  "file": "specs/journeys.vard",
+  "line": 4,
+  "actor": "user",
+  "start": {"element": 1},
+  "steps": [
+    {
+      "line": 6,
+      "actor": "user",
+      "does": {"event": "create_customer", "arguments": {}},
+      "element": 11,
+      "leaves": [],
+      "enters": [
+        {"element": 2, "slot": "content"},
+        {"element": 3, "slot": "items"},
+        {"element": 6, "slot": "content"},
+        {"element": 7, "slot": "toolbar"},
+        {"element": 11, "slot": "on_click", "opened": true}
+      ],
+      "within": [12],
+      "place": [1, 2, 3, 6, 7, 11],
+      "also": []
+    },
+    {
+      "line": 7,
+      "actor": "user",
+      "sees": {"state": "customers"},
+      "element": 6,
+      "leaves": [11, 7],
+      "enters": [],
+      "within": [7, 8, 9, 10],
+      "place": [1, 2, 3, 6],
+      "also": [15]
+    },
+    {
+      "line": 8,
+      "actor": "user",
+      "does": {"event": "move_customer", "arguments": {"stage": "demo"}},
+      "element": 15,
+      "leaves": [6, 3],
+      "enters": [{"element": 4, "slot": "items"}, {"element": 15, "slot": "content"}],
+      "within": [16, 17],
+      "place": [1, 2, 4, 15],
+      "also": []
+    },
+    {"line": 9, "actor": "user", "elsewhere": "calls the customer to agree on a date"}
+  ]
+}
+```
+
+The journey starts at `Workspace` (1). The first step enters its tabs (2), the tab Customers (3), `CustomerTable` (6), the button "Add customer" of the table's toolbar (7), and `NewCustomerForm` (11), which the button opens, and `within` holds the form's fields (12). The second step leaves the form and the button, and stands at the table, which reads `customers`; `also` names `PipelineBoard` (15), which reads them too. The third step leaves the table and its tab, and enters the tab Pipeline (4) and the board, whose `on_drop` sends `move_customer` with the column's stage, which fits `"demo"`.
+
+A step has its `line` and its `actor`. A step of a block `at` has `at`, which holds the block's element, and `parameters` as `start` has them. A step that names its response has `as`, the name ([language reference §12.3](language-reference.md#123-a-journey-that-runs)). The plan says where a step happens, and not what the step must give: it prints no `given` line, no `then` line, and no value of a `sees` step. A step has one of:
+
+- **`does`**: the event or the action, as `{"event": NAME, "arguments": {...}}` or `{"action": NAME, "arguments": {...}}`, with the step's arguments by their parameters' names. A literal and every other written value is given as a [snapshot](#snapshot-formats) gives a value of the parameter's type, and a read of the response of a step before as `{"response": NAME, "field": FIELD}`. For a planned event it also has `"planned": ITEM`.
+- **`sees`**: `{"state": NAME}` or `{"host": NAME}`.
+- **`elsewhere`**: the step's text. The step leaves the trail as it was, and has nothing else.
+
+A step `does` or `sees` that an element performs has:
+
+- **`element`**: the element that performs the step. An element performs `does EVENT` when a slot of type `event` sends EVENT, also through an `if` between two events, `does ACTION` when a slot runs ACTION, and `sees NAME` when a slot holds the state or the host value itself, or a text that inserts it. The plan reads no `let` and no other expression of a slot, and no text that also inserts such an expression, as `{1 + 1}` or a call, so a table whose rows a `let` gives does not perform `sees` of the state that the `let` reads. A literal argument of the step must fit what the element writes for the parameter: a literal must equal it, `absent` fits `absent`, and a parameter of a declared element whose type is not optional does not fit `absent`. Any other value fits, and an argument of the step that is no literal fits every element.
+- **`leaves`**: the elements of the actor's trail that the person leaves, the last first.
+- **`enters`**: the elements that the person enters, in order, to the element. Each has `slot`, the slot of the element before it that holds it, places it, or opens it. `"opened": true` marks a declared element that a slot opens or references: it is shown elsewhere. `"when": true` marks an element that stands under `when`, or that a line under `when` sets: the plan passes a condition, and the reader judges it.
+- **`within`**: the elements that the element's lines write, and the declared elements that they place inside it, as the fields of a form or the confirmation of a button.
+- **`place`**: the actor's trail after the step, from its start.
+- **`also`**: the other elements that perform the step.
+
+A step that no element performs, or that no way reaches, has **`unserved`** in their place, with the reason, and `also` lists the elements that perform it, if some do. So has a step of a block that nothing at the block's element performs, or whose element no way reaches.
+
+### The way
+
+Each actor has a trail: the elements from where it starts to where its last step left it. The journey's actor starts at the element that `from` names, and an actor without a start has no trail before its first step.
+
+- A way from a trail leaves the trail's last elements, none or more, but never its start. It then enters elements, each a child of the element before it, which its lines write, or a declared element that a slot of it places, opens, or references.
+- A way without a trail starts by entering a declared element that no line places or opens, as the frame of an application, `app` of `WebUI`.
+- Of all the ways to all the elements that perform the step, the plan takes the one that enters the fewest elements, then the one that leaves the fewest, then the first in the files' order. The other elements are in `also`.
+- After the step, the trail ends at the element that performs it, followed by the declared element that an `on success` reaction of the element opens, its own or a default one ([language reference §8.5](language-reference.md#85-sending-events)). Where several actions of the reaction open one, the last is taken. A person whom no reaction moves stays at the element: whether a dialog closes is the meaning of its kind, which only the host knows.
+- A step of another actor moves only that actor's trail.
+
+A step `does` or `sees` of a block `at ELEMENT:` ([language reference §12.1](language-reference.md#121-the-place-of-a-step)) happens at that element. A step `elsewhere` of a block leaves the trail as it was, as any such step does:
+
+- Where the actor's trail does not hold ELEMENT, the way first goes to it, as to an element that performs a step.
+- Of the elements that perform the step, the plan takes the one that the fewest moves from ELEMENT reach, then the first in the files' order, wherever in ELEMENT the actor stands. A move is one that a way makes, or the step from an element of the actor's trail, from ELEMENT on, to the next, as to a page that a reaction opened. The way to the element then enters the fewest elements, and then leaves the fewest.
+- The way leaves the trail's last elements down to ELEMENT, and never ELEMENT itself. It enters no element that the trail holds up to ELEMENT, so a link back to where the person came from does not serve a step of the block. Where the trail holds ELEMENT more than once, as after a reaction that opens it again, ELEMENT is where the trail first holds it. Where a reaction opened an element that the trail holds up to ELEMENT, the actor stands outside ELEMENT: the way first leaves that element and what follows it, and no step from it counts as a move.
+- A way from ELEMENT may enter a declared element that a slot opens or references, as a form or another page: Vard does not know which of them stands in ELEMENT's place. The step's `enters` shows it.
+- After the block, the trail stays where the block's last step left it.
+
+The plan does not say that a step is admitted after the steps before it, and it runs nothing: it reads the interface files as written.
+
+## vard generate
+
+```text
+vard generate PLUGIN
+```
+
+Runs the generator of a plugin for the project of the current folder, and writes the generator's files. A plugin is an installed Python package that adds a generator to Vard, a source, or both; [generators.md](generators.md) says how to write a generator, and [plugins.md](plugins.md) how to give a source. A project turns a plugin on by naming it under `[plugins]` of its `vard.toml`, in a table that holds the plugin's settings ([language-reference.md §10.4](language-reference.md#104-vardtoml)). The command takes the plugin's name and, as every command does, [`--source`](#common-option). It takes no option of the plugin: what the plugin reads and writes stands in `vard.toml`, so every run of the project asks for the same files.
+
+```toml
+[plugins.tables]
+model = "model.vard"
+out = "schema.sql"
+```
+
+```sh
+uv run vard generate tables
+```
+
+The paths of a plugin's settings and of the files that it writes are relative to the folder of `vard.toml`, whatever folder the command runs in. The command makes the folders that a file's path needs. It writes a file's text as UTF-8, with the line ends that the text holds. It prints nothing on stdout, and on stderr only an error or the note of a moved file.
+
+The command keeps the list of the files that each plugin's generator wrote last, in `vard.generated.json` beside `vard.toml`. Commit that file with the generated files. A file of a plugin's list that a run of the plugin no longer writes is moved to the folder `.vard/backup`, under its path from the folder of `vard.toml`. The command notes each move on stderr, and still exits 0:
+
+```text
+vard: plugin tables no longer writes db/old.sql; moved it to .vard/backup/db/old.sql
+```
+
+- **The command removes no file.** A newer copy replaces an older copy of the same path in `.vard/backup`. Keep `.vard/` out of git.
+- **It moves no file that is not in the plugin's list.** A file that no run writes and no list names stays where it is, also in a folder of generated files: a file that a person wrote, or one that a run wrote before the list existed. A file that the list of another plugin names is that plugin's, and stays too.
+- **It writes over a file at a path of the run, with no copy,** as it always did. A change that a person makes in a generated file is lost with the next run, and so is a file that a person kept at a path that a generator starts to write. A moved file keeps a person's change.
+- **A path of the list that holds no plain file is forgotten:** a person removed the file, or put a folder or a link there.
+- **Two paths are one file when they are one path after their `..` and their links are read.** A path that differs only in the case of its letters is another path: the file of the old spelling is moved, and the new one is written. Two such paths of one list are one file on a disk that does not tell the case of letters apart, and the file is moved once.
+- **A file outside the folder of `vard.toml`** goes under `.vard/backup/outside`, with its whole path. A file on another file system than the project's cannot be moved there: the command stops, and says to move the file away.
+- **A plugin's name that stands twice in the list counts once,** with the files of both. A merge of two branches can leave the list so, with no conflict. A name whose value is no list of paths, also one of two, makes the file no list of generated files: the command stops and says to repair or delete it.
+- **A run that is interrupted leaves the list of the run before it,** and no file of its own beside the list.
+- **Run one `vard generate` of a project at a time.** Two runs at once each write the whole list, and the later one drops what the other added.
+
+The command loads the plugin that it names, and only when `[plugins]` names it. A package that is installed runs no code in a project that does not name its plugin, and no other command loads a plugin's code: a command that reads a file of a plugin's source loads none.
+
+A generator reports a place of the project that it cannot read or map as an error on stderr, with the place's file and line. The command then writes no file and exits 2, so that no part of the project is left out of the generated files in silence, and the files of an earlier run stay as they were. A file that cannot be written or moved is an error with the file's path, with exit 2; the files that the command wrote or moved before it stay so, and the list stays as the run before left it, so the next run finishes the work. The list is written to a new file beside it, which then takes its place, so the list is never left half written. A list that cannot be read, as after a merge that left both sides in it, is an error at `vard.generated.json`, and the command then writes and moves nothing: repair the file, or delete it, which leaves the files of earlier runs where they are.
+
+A plugin that cannot run is one error at `vard.toml`, with exit 2:
+
+- the folder has no `vard.toml`, here or above, or the file cannot be read;
+- `[plugins]` does not name the plugin;
+- no installed package provides the plugin, or a second package registers its name, as a generator or as a source, for any interface;
+- the plugin is written for another interface of `vard.plugin` than the installed Vard has ([generators.md](generators.md#the-interface-number)), in which case the command loads none of its code;
+- the package's entry point is no `Plugin`;
+- the plugin has no generator, as a plugin that gives a source only.
+
+The repository of Vard holds two plugins with a generator. `tables` writes the PostgreSQL tables of an application model's states, and [its document](../plugins/tables/README.md) says how the tables follow from the model. `react` writes the React code of an interface that is written with `WebUI`, and [its document](../plugins/react/README.md) says how an element becomes code. The third plugin, [webui](../plugins/webui/README.md), gives a source and no generator.
+
+## vard compare
+
+```text
+vard compare MODEL [--tables SNAPSHOT] [--inputs SCHEMAS] --map MAPPING
+```
+
+Compares a `.vard` model's entities with database tables, its inputs, structs, and enums with JSON Schemas, or both. Give `--tables`, `--inputs`, or both.
+
+- **SNAPSHOT** is a Drizzle snapshot: the JSON file that `drizzle-kit generate` writes to the `meta` folder of its migrations (version 7, PostgreSQL).
+- **SCHEMAS** is a JSON object that maps each module path to the JSON Schemas of what it exports, as inputs of a request: the Zod schemas of a module (`z.toJSONSchema` with `io: "input"`), or the Pydantic models of a Python module (`model_json_schema(mode="validation")`).
+- **MAPPING** is a TOML file that ties the model to both.
+
+```toml
+names = "as_written"                             # optional: camel_case, the default, or as_written, which names a field's property as the field
+
+[tables.Order]                                   # one section per entity
+table = "orders"
+columns = { product = "product_id" }             # a field stored under another name
+references = { customer_name = "customer_id" }   # a field that stands for a reference outside the model, by a column or a list of columns
+out_of_scope = ["sort_position"]                 # columns the model leaves out
+
+[[inputs]]                                       # one entry per schema and input
+schema = "src/schemas/orders.ts#orderUpdateInput"
+input = "OrderPatch"
+at = "data"                                      # the property that holds the fields
+params = ["id"]                                  # properties for the event's other parameters
+out_of_scope = ["internalNote"]                  # properties the model leaves out
+properties = { order_date = "orderedOn" }        # a property whose name is not the field's
+
+[[structs]]                                      # one entry per schema and struct
+schema = "app/models.py#Mention"
+at = "span"                                      # optional, as for an input
+struct = "Span"                                  # out_of_scope and properties as for an input
+
+[[enums]]                                        # one entry per schema and enum
+schema = "app/models.py#Mention"
+at = "kind"
+enum = "MentionKind"
+```
+
+The mapping names each entity, input, struct, and enum as the model's file sees it. A field's property is its column's name in camelCase, unless `names = "as_written"` keeps the field's own name, as a Pydantic model writes it, or the entry's `properties` names it. A schema's `$ref` to a place in the same exported schema, as Pydantic writes `#/$defs/MentionKind` for every enum and nested model, is followed wherever the comparison reads a schema, `at` and each option of `anyOf` included, and a key beside it, such as `maxLength`, holds for the schema it points to, with the stricter of two limits; an option that is itself a union counts with its options, so a null inside it accepts null, and an option that refers back to a union being read adds nothing to it. A `$ref` outside the exported schema, to a place it does not hold, or to itself stops the comparison, and so does a pattern beside an enum's values that Python's regular expressions cannot read, such as `\p{L}`. The pattern of a text field's property is not compared.
+
+- **Tables**: for each stored field, the column's type, whether it may be null, and its default. A column that the database supplies must be an identity. A field that `references` lists is compared by presence only, and only when it names one column; a list of columns covers those columns. A `live` field that `references` does not list is not stored, so it is skipped. A column that no field, `references` entry, or `out_of_scope` entry covers is reported.
+- **Inputs and structs**: for each field of an input or a struct, that the schema has its property, requires it exactly when the field cannot be omitted, accepts null exactly when the field may be absent, for a list accepts a null item exactly when an item may be absent, and has its type, with a text's length limit and an enum's values. A struct's field may be omitted when it may be absent or has a default. A field that the entity's `references` lists is compared by presence only. A property that no field, `params` entry, or `out_of_scope` entry covers is reported. Conditions that a JSON Schema cannot hold, such as refinements, are not compared. An enum whose values carry fields is reported as not compared, and so is a field whose type is a struct; an entry of its own compares the struct.
+- **Enums**: that the schema is a string schema that accepts the enum's values, in any order. A `const` of one text, as Pydantic writes `Literal["only"]`, accepts that value. A length limit, a pattern, an `enum`, or a `const` beside the values, as one beside an enum's `$ref`, narrows the values the schema accepts.
+
+The output lists each compared entity, input, struct, and enum with what it was compared against, with each of its differences indented below it, and ends with `differences: N; columns out of scope: X; properties out of scope: Y`. The command exits 2 when it cannot compare, for example because a file is missing or `vard check` reports problems in the model.
+
+The command compares the built model, the model without the declarations that a mark `planned` covers ([language-reference.md §10.6](language-reference.md#106-planned-declarations)): a table has no column of a planned field, and a schema has no property of one. The mapping names no planned entity, input, struct, or enum, and one that does names what the model does not see.
+
 ## vard requirements
 
 ```text
@@ -388,13 +1139,96 @@ A description printed without its terms keeps its mark, its `>` lines, its `rule
 
 The command judges nothing: it prints also for a file that `vard check` rejects. A qualified read `D.x` that names nothing of the description `D` brings nothing, whether it reads a field of a local name `D` or a name that `D` lacks, which `vard check` reports.
 
+## vard graph
+
+```text
+vard graph [-o OUTPUT]
+```
+
+Prints the project's files, what they declare, and the references between the declarations as a graph, as JSON on stdout, or writes it to OUTPUT. [Graphify](https://graphify.com) reads the graph, so that a person or an agent can ask where a name is declared, what a file holds, which events change a state, and which elements send an event. The graph has the form that Graphify's extractors return, `nodes` and `edges`, which is also the form of the graph that `graphify extract --no-cluster` writes. Vard does not run Graphify, and Graphify needs no change to read the graph.
+
+The command reads every file that `[project]` of `vard.toml` lists, and every file that one of them imports. It checks each listed file as [vard check](#vard-check) checks it, without the rules of descriptions, so it needs no database. The same files give the same text, from whichever folder of the project the command runs.
+
+A file that does not check, and a pattern of `[project]` that finds no file, give no graph: a file that is left out would leave its declarations out in silence. With `-o`, the command writes OUTPUT only when it has a graph, so a problem leaves OUTPUT as it was.
+
+The graph holds the references that the check of the project resolves by itself: [References](#references) lists them. It does not hold a name that an expression or a type writes: no edge says which state an event only reads, which code it reports, which type a field or a parameter has, or which host value or top-level `let` a line reads. It also has no edge from an event to the rule that it cites, and none from an element to an action that it runs. An element under a description or under an entry of one ([language reference §7.4](language-reference.md#74-an-element-under-a-description-or-an-entry)) is no node, and no reference comes from it.
+
+### Nodes
+
+The graph has a node for each file and for each declaration of a file.
+
+| Node | `id` | `label` |
+|---|---|---|
+| A file | Its path from the folder of `vard.toml`: `specs/actions.vard`. In the `id`, `#` is written `%23` and `%` is written `%25`, so that only the `id` of a declaration holds `#`. | Its name: `actions.vard` |
+| A declaration | Its file's `id`, `#`, its kind, `.`, and its name: `specs/actions.vard#event.create_customer` | Its name: `create_customer` |
+
+A declaration's kind is the word that declares it. Two kinds of declaration qualify the name, because the name alone does not identify the declaration in its file:
+
+| Kind | Declaration |
+|---|---|
+| `describe` | A description. |
+| `element`, `action`, `host` | A term of a description ([language reference §7.1](language-reference.md#71-entries-of-a-description)): `specs/ui_kit.vard#element.form`. |
+| `element` | An element declared at the top of a file, as `form NewCustomerForm:` ([§8.1](language-reference.md#81-writing-elements)). Its own kind qualifies its name: `specs/ui.vard#element.form.NewCustomerForm`. |
+| `rule-code` | A code of `rule codes:` ([§9.4](language-reference.md#94-rule-codes)). Its description qualifies its name, because each description declares its own codes: `specs/ui.vard#rule-code.CrmScreens.board_field_not_in_table`. |
+| `rule` | A `rule "ID":` block; its name is the ID ([§10.3](language-reference.md#103-rule-ids-and-citations)). |
+| `code` | A code of `codes:`. |
+| `contract` | The file's contract. |
+| `type`, `enum`, `entity`, `struct`, `input`, `state`, `let`, `event` | A declaration at the top of a file that starts with this word. |
+| `scenario` | A scenario; its name is its text. |
+
+Each node also has `source_file`, the path of its file, `source_location`, the line of the declaration as `L19`, or `L1` for a file, and `file_type`, which Graphify requires and which is `code`.
+
+### Edges
+
+These edges say what holds what, and which file names which:
+
+| `relation` | From | To | `source_location` |
+|---|---|---|---|
+| `contains` | A file | Each declaration of the file outside its descriptions, and each description | The line of the declaration |
+| `contains` | A description | Each of its terms, rule codes, and `rule "ID":` blocks | The line of the entry |
+| `imports_from` | A file | Each file that it names after `from`: the file of an import, and the file of its parent | The first line that names the file |
+
+A file that names another on several lines has one `imports_from` edge to it. Each edge has `source_file`, the path of the file that states it, and `confidence`, which is `EXTRACTED`, Graphify's mark for what is read from the source and not inferred. An `imports_from` edge also has `context`, which is `import`, as Graphify's own edges of that relation have: Graphify answers a question about imports from the edges of that context.
+
+### References
+
+These edges are the references between declarations. Each comes from what the check holds, and none from a guess:
+
+| `relation` | From | To | `source_location` |
+|---|---|---|---|
+| `imports` | A file | Each name or code that an import writes, and each rule of `import rule "ID"` ([language reference §10.2](language-reference.md#102-imports)). A term that the imported file takes from its chain is the nearest declaration up that chain, which is the specialization where a file specializes the element. | The line of the name |
+| `inherits` | A description | Its parent, after `as` ([§10.1](language-reference.md#101-chains)) | The line of the description |
+| `inherits` | An element that specializes another | The element of its base ([§7.3](language-reference.md#73-specialization)) | The line of the element |
+| `governs` | A contract | Each event that its `events:` lists | The line of the event's name |
+| `writes` | An event | Each state that a defining line of the event states ([§9.5](language-reference.md#95-rules-over-events)) | The line of the event |
+| `runs` | An event | Each action that its `effects:` names, under any condition | The line of the event |
+| `sends` | An element declared at the top of a file | Each event that it sends, or that an element inside its lines sends ([§8.5](language-reference.md#85-sending-events)) | The line of the call |
+| `places` | An element declared at the top of a file | Each declared element that it or an element inside its lines places, or names in a slot marked `reference` or after an action | The line of the element whose lines place or name it |
+| `tests` | A scenario | The event that its `when` line attempts ([§11](language-reference.md#11-scenarios)) | The line of the attempt |
+
+The parent of a description is no import: the file has an `imports_from` edge to the parent's file, and the description an `inherits` edge to the parent. An `imports` edge has `context`, which is `import`, as an `imports_from` edge has. The graph holds one edge of a relation between two nodes: the first. An element without a name has no node, so what it sends and places belongs to the declared element around it.
+
+`imports` and `inherits` are Graphify's own words. The other relations are Vard's.
+
+### Reading the graph with Graphify
+
+Write the graph to a folder of its own, and name the file with `--graph` in the commands of Graphify that take it. `graphify-out/graph.json` is where Graphify keeps the graph of the project's code, so writing there replaces that graph. Graphify writes a `cache` folder beside the graph that it reads.
+
+```sh
+mkdir -p vard-graph
+uv run vard graph -o vard-graph/graph.json
+graphify explain create_customer --graph vard-graph/graph.json
+graphify path PipelineBoard customers --graph vard-graph/graph.json
+graphify query "which files import actions.vard" --graph vard-graph/graph.json
+```
+
 ## vard docs
 
 ```text
 vard docs
 ```
 
-Prints the path of each document that the installation holds, one path on a line, so that an agent in a project that uses Vard reads the documents of the version that it runs. The documents of Vard come first: the [agent guide](agent-guide.md), this document, the [language reference](language-reference.md), and [plugins.md](plugins.md). The documents of each other installed package that registers a command or a plugin follow.
+Prints the path of each document that the installation holds, one path on a line, so that an agent in a project that uses Vard reads the documents of the version that it runs. The documents of Vard come first: the [agent guide](agent-guide.md), this document, [generators.md](generators.md), [host.md](host.md), the [language reference](language-reference.md), and [plugins.md](plugins.md). The documents of each other installed package that registers a command or a plugin follow.
 
 A link between two documents of one package works in the installation. A link to another file, such as an example, works only in the repository of the package.
 
@@ -454,7 +1288,7 @@ command = Command(configure, run)
 cache-keys = [{ file = "pyproject.toml" }, { file = "docs/*.md" }]
 ```
 
-Vard promises only what this section says. The other modules that a command imports, such as `vard.application` above, can change with every version, so a package that adds a command names the exact version of `vard` that it was written for. A plugin that gives a source has promises of its own ([plugins.md](plugins.md#what-vard-promises)).
+Vard promises only what this section says. The other modules that a command imports, such as `vard.application` above, can change with every version, so a package that adds a command names the exact version of `vard` that it was written for. A plugin that gives a source has promises of its own ([plugins.md](plugins.md#what-vard-promises)), and so has one with a generator ([generators.md](generators.md#what-vard-promises)).
 
 ## Snapshot formats
 

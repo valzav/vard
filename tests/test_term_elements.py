@@ -687,6 +687,17 @@ class RecordedApart(TermElements):
         )
         self.assertEqual(held["Crm"].line, line_of(POLICY, 'service: "crm"'))
 
+    def test_the_graph_has_no_reference_from_such_an_element(self):
+        graph = self.printed("graph")
+        self.assertEqual(
+            {edge["relation"] for edge in graph["edges"]}, {"contains", "governs"}
+        )
+
+    def test_the_cases_list_no_such_element_and_none_inside_it(self):
+        plan = self.printed("cases")
+        self.assertEqual([e["name"] for e in plan["elements"]], ["Home"])
+        self.assertEqual(plan["cases"], [])
+
 
 class Decide(unittest.TestCase):
     """`vard decide` decides the example's event from host rows, as before."""

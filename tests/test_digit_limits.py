@@ -14,7 +14,7 @@ from pathlib import Path
 
 from test_project import ProjectCase
 
-from vard import application, db_snapshot, project, scenarios
+from vard import application, compare, db_snapshot, project, scenarios
 from vard.parse import CompileError, parse_model_file
 from vard.schema import Schema
 
@@ -130,6 +130,17 @@ class TomlNumbers(unittest.TestCase):
                     db_snapshot.read_map(schema, str(path))
                 self.assertTrue(
                     str(caught.exception).startswith(f"{path}: Exceeds the limit")
+                )
+
+    def test_a_compare_mapping_reports_a_number_python_cannot_read(self):
+        path = self.dir / "mapping.toml"
+        for written in SPELLINGS:
+            path.write_text(f"n = {written}\n")
+            with self.subTest(written[:2]):
+                with digit_limit(), self.assertRaises(compare.CompareError) as caught:
+                    compare.load_mapping(str(path))
+                self.assertTrue(
+                    str(caught.exception).startswith(f"{path} is not TOML: Exceeds")
                 )
 
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from test_model_scenarios import Case
 
-from vard import application, asked, decide, findings, scenarios
+from vard import application, asked, decide, findings, host, scenarios
 from vard.parse import CompileError
 from vard.prepared import Prepared
 from vard.schema import Schema
@@ -199,6 +199,13 @@ class Example(unittest.TestCase):
             Path(tmp, "poll.vard").write_text(renamed(VOTE), encoding="utf-8")
             found = outcomes(Path(tmp, "poll.vard"), OTHER_WORDS)
         self.assertEqual(found, [decision for *_, decision in ATTEMPTS])
+
+    def test_a_host_reads_that_both_events_lower(self):
+        events = host.read(str(TERMS / "vote_state.vard")).events
+        self.assertEqual(
+            [(event.name, event.stopped) for event in events],
+            [("vote_for_startup", None), ("move_startup_to_deal", None)],
+        )
 
 
 class Snapshots(unittest.TestCase):

@@ -1,0 +1,203 @@
+# The screens of one tenant's registry: one page with three tabs, and the forms that its
+# buttons open.
+
+from "admin_ui.vard" import page, tabs, tab, section, table, form, field, button, secret_field, notify, open, activate
+
+describe RegistryScreens as Registry from "registry.vard"
+    > The screens of one tenant for the installation's administrator, tied to the events they
+    > send. A screen reads one tenant's state and sends that tenant's events: the tenant is the
+    > one that the page's path names. The client sends the tenant's name beside each event, and
+    > not as an argument.
+
+describe AdminClient:
+    > The reads that the server answers for the administrator's client, besides the registry.
+
+    host person_names: list[text]
+        > The names of the people on the tenant's list, which the form of an agent offers.
+
+    host service_names: list[text]
+        > The names of the tenant's services, which the form of a token offers.
+
+# The fields of the forms. An event takes each as an argument of its own.
+struct PersonEntry:
+    person: text
+    contact: text
+    auth_provider: text?
+    auth_account: text?
+    principal: text?
+
+struct AgentEntry:
+    agent: text
+    acts_for: text?
+
+struct TokenEntry:
+    service: text
+
+struct Setting:
+    setting: text
+    value: text
+
+input PersonInput: PersonEntry[person, contact, auth_provider, auth_account, principal]
+input AgentInput: AgentEntry[agent, acts_for]
+input ServiceInput: Service[service]
+input SettingInput: Setting[setting, value]
+input TokenInput: TokenEntry[service]
+
+# ── One tenant ─────────────────────────────────────────────────────────────
+
+page TenantPage(tenant: text):
+    path: "/tenants/{tenant}"
+    title: tenant
+    failed: "Failed to load the tenant."
+    section "The tenant's policy":
+        button "Activate the deployed policy":
+            on_click: activate(tenant)
+            confirm:
+                title: "Activate the tenant's deployed policy?"
+                text: "The installation checks every later attempt of {tenant} against it."
+                accept: "Activate"
+    tabs:
+        query: "tab"
+        default: "people"
+        tab people "People": PeopleTable
+        tab agents "Agents": AgentsTable
+        tab services "Services": ServicesTable
+
+# ── People ─────────────────────────────────────────────────────────────────
+
+table PeopleTable:
+    rows: members
+    columns:
+        person
+        contact
+        version
+    order: person
+    toolbar: button "Add person", on_click open AddPersonForm
+    row_buttons:
+        button "Change", on_click open ChangePersonForm(row)
+        button "Remove":
+            sends: remove_person(row.person)
+            confirm:
+                title: "Remove this person?"
+                text: "{row.person} leaves the tenant's people list."
+                accept: "Remove"
+            on success: notify "Person removed"
+    empty: "No people yet."
+
+form AddPersonForm:
+    input: PersonInput
+    title: "Add person"
+    dialog: true
+    field person
+    field contact, help contact_help "A channel and the account on it, such as telegram:100000001."
+    section "Sign-in of the person's own agents":
+        field auth_provider, placeholder "google"
+        field auth_account
+    field principal, help principal_help "The person's principal, where the tenant uses one."
+    skip_when_empty: [auth_provider, auth_account, principal]
+    submit: "Add"
+    sends: add_person(draft.person, draft.contact, draft.auth_provider, draft.auth_account, draft.principal)
+    on success: notify "Person added"
+
+form ChangePersonForm(m: Member):
+    > The tenant's state holds a person's name and contact only. The form cannot show the
+    > person's sign-in account or principal, so it asks for them again.
+    input: PersonInput
+    values: m
+    title: "Change {m.person}"
+    dialog: true
+    field person, fixed_on_edit
+    field contact
+    section "Sign-in of the person's own agents":
+        field auth_provider, placeholder "google"
+        field auth_account
+    field principal
+    skip_when_empty: [auth_provider, auth_account, principal]
+    submit: "Save"
+    sends: change_person(m.person, m.version, draft.contact, draft.auth_provider, draft.auth_account, draft.principal)
+    on success: notify "Person changed"
+
+# ── Agents ─────────────────────────────────────────────────────────────────
+
+table AgentsTable:
+    rows: connected_agents
+    columns: agent
+    order: agent
+    toolbar: button "Connect agent", on_click open ConnectAgentForm
+    row_buttons:
+        button "New credential", issues_credential:
+            sends: set_agent_credential(row.agent)
+            confirm:
+                title: "Make a new credential?"
+                text: "The earlier credential of {row.agent} stops signing in."
+                accept: "Make"
+        button "Set token", on_click open AgentTokenForm(row)
+        button "Disconnect":
+            sends: disconnect_agent(row.agent)
+            confirm:
+                title: "Disconnect this agent?"
+                text: "{row.agent} loses access to the tenant's services."
+                accept: "Disconnect"
+            on success: notify "Agent disconnected"
+    empty: "No agents yet."
+
+form ConnectAgentForm:
+    input: AgentInput
+    title: "Connect agent"
+    dialog: true
+    field agent
+    field acts_for, options person_names, placeholder "A shared agent",
+        help acts_for_help "The person whose own agent this is. Leave it empty for a shared agent."
+    skip_when_empty: acts_for
+    submit: "Connect"
+    sends: connect_agent(draft.agent, draft.acts_for)
+    on success: notify "Agent connected"
+
+form AgentTokenForm(a: ConnectedAgent):
+    input: TokenInput
+    title: "Token of {a.agent} for a service"
+    dialog: true
+    field service, options service_names
+    secret_field "Token"
+    submit: "Set token"
+    sends: set_agent_token(a.agent, draft.service)
+    on success: notify "Token set"
+    on refused token_awaits_outcome(awaiting):
+        notify "Operations {awaiting} of {a.agent} await their outcome"
+    on refused agent_not_connected: notify "Agent {a} is not connected"
+
+# ── Services ───────────────────────────────────────────────────────────────
+
+table ServicesTable:
+    rows: services
+    columns: service
+    order: service
+    toolbar: button "Add service", on_click open AddServiceForm
+    row_buttons:
+        button "MCP address", on_click open ServiceAddressForm(row)
+        button "Remove":
+            sends: remove_service(row.service)
+            confirm:
+                title: "Remove this service?"
+                text: "No agent reaches {row.service} after that."
+                accept: "Remove"
+            on success: notify "Service removed"
+    empty: "No services yet."
+
+form AddServiceForm:
+    input: ServiceInput
+    title: "Add service"
+    dialog: true
+    field service, help service_help "One part of the address of the service's routes."
+    submit: "Add"
+    sends: add_service(draft.service)
+    on success: notify "Service added"
+
+form ServiceAddressForm(s: Service):
+    input: SettingInput
+    title: "MCP address of {s.service}"
+    dialog: true
+    field draft.value, label address "Address of the service's MCP server"
+    submit: "Save"
+    sends: change_setting("service.{s.service}.mcp_address", draft.value)
+    on success: notify "Address saved"

@@ -24,7 +24,8 @@ def crm() -> dict[str, str]:
     return {
         str(path.relative_to(CRM)): path.read_text()
         for path in CRM.rglob("*")
-        if path.is_file()
+        # `vard drive`, run in the fixture by a person, leaves its database there.
+        if path.is_file() and path.suffix != ".db"
     }
 
 

@@ -1,0 +1,24 @@
+# What the application adds to the kinds of element and the actions of `WebUI`.
+
+describe AdminUI as WebUI from "webui/web_ui.vard"
+    > The web UI of an installation's administrator. It never shows a secret's value.
+
+# An element without a clause of its own for a refusal shows the refusal's message.
+on refused: notify refusal.message
+
+element secret_field:
+    > An input for a secret's value, inside a form. It starts empty, and it never shows a stored
+    > value. The form sends the value beside its event, and not as an argument. A form holds at
+    > most one.
+    title: text  main
+    help: text?
+
+element button as WebUI.button:
+    > With issues_credential, the button makes a credential from the browser's random source and
+    > sends it beside its event, and not as an argument. After the event succeeds it shows the
+    > credential once, and never again.
+    issues_credential: bool  variant
+
+action activate(tenant: text?)
+    > Activates the deployed policy of the tenant, or without a tenant the deployed policy of the
+    > installation. Activating a policy is no event.

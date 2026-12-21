@@ -16,7 +16,7 @@ from pathlib import Path
 from fixtures import model_file
 from test_application import ApplicationTest, diagnostics, edited
 
-from vard import application
+from vard import application, host
 from vard.cli import main
 from vard.facts import Facts
 from vard.parse import CompileError
@@ -374,7 +374,7 @@ class ReadingDepth(unittest.TestCase):
     LIMIT = f"passes Python's limit of {sys.getrecursionlimit()} nested calls"
 
     def read(self, text: str) -> list[tuple[int, str]]:
-        """The problems of `vard check` for a file."""
+        """The problems of `vard check` for a file, and those that `vard.host` raises."""
         with tempfile.TemporaryDirectory() as tmp:
             path = str(Path(tmp, "deep.vard"))
             Path(path).write_text(model_file(text))
@@ -382,11 +382,17 @@ class ReadingDepth(unittest.TestCase):
             with redirect_stdout(out), redirect_stderr(err):
                 code = main(["check", path])
             self.assertEqual(err.getvalue(), "")
+            try:
+                host.read(path)
+                raised = []
+            except host.Unchecked as e:
+                raised = [(p.line, p.message) for p in e.problems]
         found = [
             (int(line), message)
             for line, message in re.findall(r"deep\.vard:(\d+): (.*)", out.getvalue())
         ]
         self.assertEqual(code, 1 if found else 0)
+        self.assertEqual(raised, found)
         return found
 
     def assertTooDeep(self, text: str, line: int, start: str) -> None:
@@ -449,8 +455,8 @@ class ReadingDepth(unittest.TestCase):
         # so siblings that each read the next one's names pass the limit too, though no
         # element holds another. With the limit of 1000, 90 of them reached it. Beside
         # the problem, `vard check` reports a false `rN declares no x` at some depths of
-        # the stack that it starts from: an open defect, so this test holds only the
-        # problem of the limit.
+        # the stack that it starts from, and `vard.host` at others: an open defect, so
+        # this test holds only the problem of the limit.
         def file(elements: int) -> str:
             kind = "describe P:\n    element e:\n        x: name[int]  main\n        v: int?\n"
             return kind + "".join(
@@ -475,14 +481,18 @@ class ReadingDepth(unittest.TestCase):
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
                 code = main(["check", path])
+            with self.assertRaises(host.Unchecked) as raised:
+                host.read(path)
         self.assertEqual((code, err.getvalue()), (1, ""))
-        found = [
+        checked = [
             (int(line), message)
             for line, message in re.findall(r"deep\.vard:(\d+): (.*)", out.getvalue())
         ]
-        limits = [line for line, message in found if message == said]
-        self.assertTrue(limits, found)
-        self.assertTrue(set(limits) <= entries, found)
+        hosted = [(p.line, p.message) for p in raised.exception.problems]
+        for found in (checked, hosted):
+            limits = [line for line, message in found if message == said]
+            self.assertTrue(limits, found)
+            self.assertTrue(set(limits) <= entries, found)
 
     def test_an_element_under_a_description_is_one_problem_at_its_line(self):
         def file(kinds: int) -> str:

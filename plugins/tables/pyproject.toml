@@ -1,0 +1,42 @@
+[project]
+name = "vard-tables"
+version = "0.1.0"
+description = "Vard plugin: the PostgreSQL tables of an application model's states"
+authors = [
+    { name = "Val", email = "valzav@users.noreply.github.com" }
+]
+readme = "README.md"
+requires-python = ">=3.13"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["vard", "specification", "postgresql"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Code Generators",
+]
+dependencies = [
+    "vard",
+]
+
+# Vard finds a plugin by its entry point in this group, whose last part is the number
+# of the interface of vard.plugin that the plugin was written for. The entry point's
+# name is the plugin's name in vard.toml and on the command line.
+[project.urls]
+Repository = "https://github.com/valzav/vard"
+
+[project.entry-points."vard.plugins.2"]
+tables = "vard_tables:plugin"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vard_tables"]
+
+[tool.uv.sources]
+vard = { workspace = true }

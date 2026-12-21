@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin gives Vard a source: a folder of `.vard` files that a project's imports reach, such as a description of the terms of an interface. The description `WebUI` of this repository is a plugin, and a plugin of another author works as it does. This document says how a project uses a plugin, and how to write one. A package can also add a command of its own to `vard`, which is no plugin ([cli.md](cli.md#commands-of-other-packages)).
+A plugin gives Vard a source, a generator, or both. A source is a folder of `.vard` files that a project's imports reach, such as a description of the terms of an interface. A generator writes files from a project's checked specification, and [generators.md](generators.md) says how a project uses one and how to write one. The description `WebUI` of this repository is a plugin that gives a source, and a plugin of another author works as it does. This document says how a project uses a plugin, and how to write one that gives a source. A package can also add a command of its own to `vard`, which is no plugin ([cli.md](cli.md#commands-of-other-packages)).
 
 ## Contents
 
@@ -26,9 +26,9 @@ A plugin is an installed Python package. A project uses one in three steps:
    describe AdminUI as WebUI from "webui/web_ui.vard"
    ```
 
-No command of Vard runs the code of a plugin. Vard reads the files of a source as it reads any `.vard` file, and it finds their folder without importing the package. Vard never finds a plugin as a file beside a `.vard` file, so checking a specification never runs code that came with it.
+No command runs the code of a plugin but `vard generate`, which runs the generator of the plugin that it names ([cli.md](cli.md#vard-generate)). Vard reads the files of a source as it reads any `.vard` file, and it finds their folder without importing the package. Vard never finds a plugin as a file beside a `.vard` file, so checking a specification never runs code that came with it.
 
-The table of a plugin under `[plugins]` may hold settings for a command that another package adds to `vard`. Vard reads none of them. Such a package may also register a plugin for its command, in a group `vard.plugins.N`, and that plugin gives no source unless its package registers one.
+The table of a plugin under `[plugins]` holds the settings of the plugin's generator, if it has one, and the plugin's own document says which settings it takes. A plugin that registers a generator, in a group `vard.plugins.N`, gives no source unless its package registers one.
 
 ## Giving a source
 
@@ -53,7 +53,7 @@ A project that names the plugin under `[plugins]` has a source of the plugin's n
 - **One name gives one source.** A plugin's source and a folder under `[sources]` of the same name are a problem at `vard.toml`, whatever a run reads in their place. In a project that names the source once, `--source NAME=PATH` reads the folder at PATH in place of the plugin's, as it replaces a folder of `[sources]`.
 - **A plugin's name is a source's name.** It is the first part of an import's path, so it holds no `/` and is neither `.` nor `..`: a path that starts with `.` or `..` stays relative to the importing file. A named plugin of another name that gives a source is a problem at `vard.toml`.
 
-One package provides a plugin that gives a source. When a package registers a source, a second package that registers the same name is a problem at `vard.toml`, whatever the interfaces that the two are written for, and also when the second registers the name for a command of another package, in a group `vard.plugins.N`. A group of another name, such as `vard.sources.docs.1`, registers no plugin.
+One package provides a plugin that gives a source. When a package registers a source, a second package that registers the same name is a problem at `vard.toml`, whatever the interfaces that the two are written for, and also when the second registers the name for a generator, in a group `vard.plugins.N`. A group of another name, such as `vard.sources.docs.1`, registers no plugin.
 
 ## What Vard promises
 
@@ -62,7 +62,7 @@ One package provides a plugin that gives a source. When a package registers a so
 
 ## The interface number
 
-What Vard promises a plugin in this document has a number, the interface number of a source: `vard.installed.SOURCE_INTERFACE`, now 1. It covers how a plugin registers its folder, and how an import reaches a file there. A change that breaks a plugin raises the number, and this document then says what changed and how to rewrite a plugin. A change of the notation is no change of this interface: the [notation number](language-reference.md#104-vardtoml) counts it.
+What Vard promises a plugin in this document has a number, the interface number of a source: `vard.installed.SOURCE_INTERFACE`, now 1. It covers how a plugin registers its folder, and how an import reaches a file there. A change that breaks a plugin raises the number, and this document then says what changed and how to rewrite a plugin. A generator has [a number of its own](generators.md#the-interface-number), and neither number raises the other. A change of the notation is no change of this interface: the [notation number](language-reference.md#104-vardtoml) counts it.
 
 A plugin states the number that it was written for in the name of its entry point's group, `vard.sources.1`. Vard reads the group from the package's metadata, so it knows a plugin's number without loading any of the plugin's code. A source of another number is no source for this Vard: an import that needs it gets a message that names both numbers. A package that supports two interfaces registers the plugin in the group of each.
 

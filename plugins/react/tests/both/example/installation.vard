@@ -1,0 +1,27 @@
+describe Installation
+    > The changes that the administrator makes to the installation as a whole.
+
+codes:
+    not_permitted   blocked, label "Not permitted"
+    tenant_on_list  blocked, label "The installation already has this tenant"
+    name_not_addressable  blocked, label "This name cannot be a part of an address"
+
+entity Tenant:
+    tenant: text identity
+        > The tenant's name in the installation, such as "alpha".
+
+state tenants: set[Tenant]
+
+let addressable(name: text) = name != "" and not contains(name, "/") and not starts_with(name, ".")
+
+contract installation
+    actors: administrator
+    default deny: not_permitted
+    events: add_tenant
+
+event add_tenant(tenant: text) by administrator:
+    requires:
+        missing before.tenants[tenant]  else tenant_on_list
+        addressable(tenant) and tenant != "admin"  else name_not_addressable
+    ensures:
+        after.tenants[tenant] == Tenant(tenant: tenant)
