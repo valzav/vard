@@ -6,12 +6,12 @@ both. For a generator, the package registers a `Plugin` under the entry point gr
 and the entry point's name is the plugin's name. A project turns the plugin on by naming
 it in `[plugins]` of its `vard.toml`. `vard generate NAME` then runs the plugin's
 generator (vard.engine). A source is a folder of `.vard` files, which a plugin gives
-without code of its own (vard.installed). docs/plugins.md says this for a plugin's
-author.
+without code of its own (vard.installed). docs/generators.md says this for the author
+of a generator, and docs/plugins.md for the author of a source.
 
-`INTERFACE` numbers this module and what Vard promises a plugin that generates. A change that breaks a
-plugin raises the number. Vard reads a plugin's number from its entry point's group, so
-it refuses a plugin of another number before it loads the plugin's code.
+`INTERFACE` numbers this module and what Vard promises a plugin that generates. A change
+that breaks a plugin raises the number. Vard reads a plugin's number from its entry
+point's group, so it refuses a plugin of another number before it loads the plugin's code.
 """
 
 from __future__ import annotations

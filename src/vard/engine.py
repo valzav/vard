@@ -2,8 +2,8 @@
 
 A project turns a plugin on by naming it in `[plugins]` of its `vard.toml`. The engine
 loads the named plugin only, so a package that is installed runs no code in a project
-that does not name its plugin. vard.plugin holds what a plugin reads, and docs/plugins.md
-says what the engine promises a plugin's author.
+that does not name its plugin. vard.plugin holds what a plugin reads, and
+docs/generators.md says what the engine promises a plugin's author.
 
 The engine writes the generator's files, and it keeps the list of the files that each
 plugin's generator wrote last, in `vard.generated.json` beside `vard.toml`. A file of that

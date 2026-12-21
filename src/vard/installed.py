@@ -5,9 +5,10 @@ A package registers each as an entry point, which is metadata of the package, so
 reads what a package gives without importing the package. The entry point's name is the
 plugin's name. Its group ends in the number of the interface that the package was
 written for, and each kind has numbers of its own: `vard.plugins.N` for a generator,
-whose entry point names a `vard.plugin.Plugin`, and `vard.sources.N` for a source, whose entry point names the top-level Python
-package whose folder holds the `.vard` files. One package provides a plugin, with a
-generator, a source, or both. docs/plugins.md says this for a plugin's author.
+whose entry point names a `vard.plugin.Plugin`, and `vard.sources.N` for a source, whose
+entry point names the top-level Python package whose folder holds the `.vard` files. One
+package provides a plugin, with a generator, a source, or both. docs/plugins.md says this
+for the author of a source, and docs/generators.md for the author of a generator.
 """
 
 from __future__ import annotations

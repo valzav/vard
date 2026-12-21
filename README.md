@@ -81,7 +81,7 @@ Vard is in early development, and its syntax may still change. Each breaking cha
 
 `vard drive`, `vard cases`, `vard journeys`, `vard generate`, `vard compare`, and `vard graph` are not settled: a version may change them without notice.
 
-Vard itself generates no application code. It writes only the plan of an interface's cases, with `vard cases`, and the graph of a project's declarations, with `vard graph`. A generator is a plugin, which `vard generate` runs. Two plugins of this repository hold one: [tables](plugins/tables/README.md) writes the PostgreSQL tables of a model's states, and [react](plugins/react/README.md) writes the React code of an interface that is written with `WebUI`. A third, [webui](plugins/webui/README.md), generates nothing: it gives `WebUI`, a description of the terms of an interface in a web browser, to the projects that name it.
+Vard itself generates no application code. It writes only the plan of an interface's cases, with `vard cases`, the plan of a project's journeys, with `vard journeys`, and the graph of a project's declarations, with `vard graph`. A generator is a plugin, which `vard generate` runs. Two plugins of this repository hold one: [tables](plugins/tables/README.md) writes the PostgreSQL tables of a model's states, and [react](plugins/react/README.md) writes the React code of an interface that is written with `WebUI`. A third, [webui](plugins/webui/README.md), generates nothing: it gives `WebUI`, a description of the terms of an interface in a web browser, to the projects that name it.
 
 ## License
 
