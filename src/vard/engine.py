@@ -85,8 +85,18 @@ def publish(made: Generated, moved: Callable[[str, str], None]) -> None:
     and this run does not write goes to the backup folder, and `moved` is told its
     path and its new path. The list of the plugin's files is written last, so a run
     that stops at a file leaves the list of the run before it. A file that cannot be
-    moved or written is `Unwritten`, and a list that cannot be read a CompileError."""
+    moved or written is `Unwritten`, and so is a file of the run whose path is the
+    list's own, before anything is moved or written. A list that cannot be read is a
+    CompileError."""
     listing = os.path.join(made.folder, LISTING)
+    for given in made.files:
+        # The list is written last, over a file that the run wrote under its path.
+        if os.path.realpath(made.path(given)) == os.path.realpath(listing):
+            raise Unwritten(
+                made.path(given),
+                f"plugin {made.plugin} writes this file, and Vard keeps the list of "
+                "the generated files in it; nothing was written",
+            )
     listed = _listed(listing)
     # The files go first: on a system that does not tell `a.txt` from `A.txt`, a file
     # that this run wrote under a new spelling would be the one that is moved.

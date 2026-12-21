@@ -514,6 +514,28 @@ class EarlierRuns(Case):
         )
         self.assertEqual(self.listed(), {"lister": ["a.txt", "c.txt"]})
 
+    def test_a_generator_cannot_write_the_file_of_the_list(self):
+        def message(path: str) -> str:
+            return (
+                f"vard: {path}: plugin lister writes this file, and Vard keeps the "
+                "list of the generated files in it; nothing was written\n"
+            )
+
+        # A first run, which has no list yet, writes neither file.
+        self.settings("a.txt", "vard.generated.json")
+        self.assertEqual(self.generate("lister"), (2, message("vard.generated.json")))
+        self.assertEqual(self.tree(), [])
+        self.settings("a.txt", "b.txt")
+        self.assertEqual(self.generate("lister"), (0, ""))
+        before = Path("vard.generated.json").read_bytes()
+        # A later run moves no file and keeps the list, whatever spells the path.
+        for path in ("vard.generated.json", "deep/../vard.generated.json"):
+            with self.subTest(path=path):
+                self.settings("a.txt", "c.txt", path)
+                self.assertEqual(self.generate("lister"), (2, message(path)))
+                self.assertEqual(self.tree(), ["a.txt", "b.txt", "vard.generated.json"])
+                self.assertEqual(Path("vard.generated.json").read_bytes(), before)
+
     def test_a_listed_file_that_is_gone_is_forgotten(self):
         self.settings("a.txt", "b.txt", "c.txt")
         self.assertEqual(self.generate("lister"), (0, ""))

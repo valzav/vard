@@ -345,7 +345,9 @@ class _Document:
         """The options of a union, each `$ref` followed, with an option that is itself
         a union of the same kind spread into its options, each under the keys beside
         them. An option that refers back to a union being spread adds nothing to it,
-        as `SelfString = str | SelfString` accepts only texts."""
+        as `SelfString = str | SelfString` accepts only texts. One option twice is one
+        option in an `anyOf`. A `oneOf` accepts no value of an option that it holds
+        twice, which no field states, so it stops the comparison."""
         found = []
         for option in options:
             if not isinstance(option, dict):
@@ -366,8 +368,14 @@ class _Document:
             else:
                 found.append(option)
         unique: dict[str, object] = {}
-        for option in found:  # one option twice is one option
-            unique.setdefault(json.dumps(option, sort_keys=True), option)
+        for option in found:
+            shown = json.dumps(option, sort_keys=True)
+            if key == "oneOf" and shown in unique:
+                raise CompareError(
+                    f"{self.name} holds the option {shown} twice in a oneOf, which "
+                    "accepts no value of that option"
+                )
+            unique.setdefault(shown, option)
         return list(unique.values())
 
 
@@ -389,7 +397,8 @@ def _schema_at(schemas: dict, entry: dict) -> tuple[dict, _Document]:
 def _unwrap(schema: dict) -> tuple[dict, bool]:
     """A property's schema without its null option, and whether it accepts null. A
     key beside the options, such as a `maxLength` beside a `$ref`, holds for the
-    option that is left."""
+    option that is left, and a null option accepts null only when the keys beside the
+    options do. A `type` that lists one type is that type."""
     for key in ("anyOf", "oneOf"):
         options = schema.get(key)
         if isinstance(options, list):
@@ -398,16 +407,37 @@ def _unwrap(schema: dict) -> tuple[dict, bool]:
                 for o in options
                 if not (isinstance(o, dict) and o.get("type") == "null")
             ]
-            nullable = len(rest) < len(options)
             beside = {k: v for k, v in schema.items() if k != key}
+            nullable = len(rest) < len(options) and _admits_null(beside)
+            beside = _one_type(beside)[0]
             if len(rest) == 1 and isinstance(rest[0], dict):
                 return _both(rest[0], beside), nullable
             return {**beside, key: rest}, nullable
+    found, listed = _one_type(schema)
+    beside = {k: v for k, v in schema.items() if k != "type"}
+    return found, listed and _admits_null(beside)
+
+
+def _one_type(schema: dict) -> tuple[dict, bool]:
+    """schema with a `type` that lists types without the null of the list, a list of
+    one type as that type, and whether the list held null."""
     kind = schema.get("type")
-    if isinstance(kind, list) and "null" in kind:
-        rest = [k for k in kind if k != "null"]
-        return dict(schema, type=rest[0] if len(rest) == 1 else rest), True
-    return schema, False
+    if not isinstance(kind, list):
+        return schema, False
+    rest = [k for k in kind if k != "null"]
+    return dict(schema, type=rest[0] if len(rest) == 1 else rest), len(rest) < len(kind)
+
+
+def _admits_null(beside: dict) -> bool:
+    """Whether the keys beside a schema's options let null through: a `type`, an
+    `enum`, or a `const` beside them holds for the value of every option."""
+    kind = beside.get("type")
+    if kind is not None and "null" not in (kind if isinstance(kind, list) else [kind]):
+        return False
+    values = beside.get("enum")
+    if isinstance(values, list) and None not in values:
+        return False
+    return "const" not in beside or beside["const"] is None
 
 
 # The limits that hold together when two schemas both bound one value: the stricter
@@ -813,7 +843,11 @@ class _Fields:
             return f"the schema is {shown}; the field's type is json"
         if t.name not in SCHEMA_TYPES:
             return f"no rule compares a field of type {t.name} with a schema"
-        if kind not in SCHEMA_TYPES[t.name]:
+        # A `type` that lists several types accepts a value of each.
+        kinds = kind if isinstance(kind, list) else [kind]
+        if not kinds or not all(
+            isinstance(k, str) and k in SCHEMA_TYPES[t.name] for k in kinds
+        ):
             return f"the schema is {shown}; the field's type is {t.name}"
         if t.name == "text":
             most = schema.get("maxLength")

@@ -490,5 +490,130 @@ class PydanticEdges(unittest.TestCase):
                 self.differences({"names": names})
 
 
+class Unions(unittest.TestCase):
+    """What a schema with several options accepts: a `oneOf` accepts a value of one
+    option only, a key beside the options holds for each, and a `type` may list
+    several types."""
+
+    MODEL = """\
+describe Unions
+
+enum Kind:
+    a
+    bb
+
+struct Text:
+    value: text
+
+struct MaybeText:
+    value: text?
+
+struct Amount:
+    value: decimal(10, 2)
+
+struct Kinded:
+    value: Kind
+
+struct MaybeKinded:
+    value: Kind?
+"""
+
+    def setUp(self) -> None:
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        path = Path(self.dir.name, "unions.vard")
+        path.write_text(self.MODEL)
+        self.model = application.load(str(path))
+
+    def differences(self, struct: str, value: dict) -> list[str]:
+        """The differences of a struct from a schema whose property `value` has
+        this schema. The schema requires the property when the struct's field
+        cannot be omitted. The schema's property `other` is out of scope."""
+        schema = {
+            "properties": {"value": value, "other": {"type": "string"}},
+            "required": [] if struct.startswith("Maybe") else ["value"],
+        }
+        entry = {"schema": "m.py#S", "struct": struct, "out_of_scope": ["other"]}
+        report = compare.compare(
+            self.model, {"structs": [entry]}, schemas={"m.py": {"S": schema}}
+        )
+        return [d.message for d in report.differences]
+
+    def test_an_option_twice_in_a_one_of_stops_the_comparison(self) -> None:
+        text, null = {"type": "string"}, {"type": "null"}
+        for struct, options in (
+            ("Text", [text, text]),
+            ("Text", [text, {"$ref": "#/properties/other"}]),
+            ("MaybeText", [text, null, null]),
+        ):
+            with self.subTest(options=options):
+                with self.assertRaises(compare.CompareError) as caught:
+                    self.differences(struct, {"oneOf": options})
+                self.assertRegex(
+                    str(caught.exception),
+                    r"^m\.py#S holds the option \{\"type\": \"(string|null)\"\} twice "
+                    r"in a oneOf, which accepts no value of that option$",
+                )
+        # One option twice is one option in an anyOf, and a oneOf of two options
+        # that no value fits both is read as before.
+        self.assertEqual(self.differences("Text", {"anyOf": [text, text]}), [])
+        self.assertEqual(self.differences("MaybeText", {"oneOf": [text, null]}), [])
+
+    def test_a_key_beside_the_options_decides_whether_null_passes(self) -> None:
+        text, null = {"type": "string"}, {"type": "null"}
+        rejects = "the schema rejects null; the field may be absent"
+        accepts = "the schema accepts null; the field cannot be absent"
+        for struct, value, found in (
+            ("Text", {"type": "string", "anyOf": [text, null]}, []),
+            ("MaybeText", {"type": "string", "anyOf": [text, null]}, [rejects]),
+            ("Text", {"type": ["string", "null"], "anyOf": [text, null]}, [accepts]),
+            ("MaybeText", {"type": ["string", "null"], "oneOf": [text, null]}, []),
+            ("Kinded", {"enum": ["a", "bb"], "anyOf": [text, null]}, []),
+            ("MaybeKinded", {"enum": ["a", "bb", None], "anyOf": [text, null]}, []),
+            ("MaybeKinded", {"enum": ["a", "bb"], "anyOf": [text, null]}, [rejects]),
+            ("Kinded", {"type": ["string", "null"], "enum": ["a", "bb"]}, []),
+            (
+                "Kinded",
+                {"type": ["string", "null"], "enum": ["a", "bb", None]},
+                [accepts],
+            ),
+            ("Text", {"const": "only", "anyOf": [text, null]}, []),
+            ("Text", {"const": None, "anyOf": [text, null]}, [accepts]),
+            ("MaybeText", {"default": None, "anyOf": [text, null]}, []),
+        ):
+            with self.subTest(struct=struct, value=value):
+                self.assertEqual(self.differences(struct, value), found)
+
+    def test_a_type_that_lists_several_types(self) -> None:
+        def differs(shown: str, name: str) -> list[str]:
+            return [f"the schema is {shown}; the field's type is {name}"]
+
+        several = '{"type": ["string", "integer"]}'
+        for struct, value, found in (
+            ("Text", {"type": ["string"]}, []),
+            ("Text", {"type": ["string", "integer"]}, differs(several, "text")),
+            (
+                "MaybeText",
+                {"type": ["string", "integer", "null"]},
+                differs(several, "text"),
+            ),
+            ("MaybeText", {"type": ["string", "null"]}, []),
+            ("Amount", {"type": ["string", "number"]}, []),
+            ("Text", {"type": []}, differs('{"type": []}', "text")),
+            (
+                "Text",
+                {"type": [["string"], "integer"]},
+                differs('{"type": [["string"], "integer"]}', "text"),
+            ),
+            (
+                "Kinded",
+                {"type": ["string", "integer"], "enum": ["a", "bb"]},
+                differs('{"enum": ["a", "bb"], "type": ["string", "integer"]}', "Kind"),
+            ),
+        ):
+            with self.subTest(struct=struct, value=value):
+                self.assertEqual(self.differences(struct, value), found)
+
+
 if __name__ == "__main__":
     unittest.main()
