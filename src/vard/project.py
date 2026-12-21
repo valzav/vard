@@ -382,6 +382,16 @@ def as_entry(entry: str, path: str) -> str:
     return os.path.relpath(os.path.abspath(path))
 
 
+def project_file(path: str, folder: str) -> str:
+    """A file as a plan or a graph names it: from the folder of `vard.toml`, with `/`
+    between its parts.
+
+    Both paths are resolved, so the same files give the same text from whichever
+    folder the command runs in, and a link is the file that it names."""
+    relative = os.path.relpath(os.path.realpath(path), os.path.realpath(folder))
+    return relative.replace(os.sep, "/")
+
+
 def _within(file: str, folder: str) -> bool:
     relative = os.path.relpath(os.path.abspath(file), os.path.abspath(folder))
     return relative != ".." and not relative.startswith(".." + os.sep)

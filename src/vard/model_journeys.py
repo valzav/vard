@@ -105,7 +105,7 @@ class Run:
     def __init__(
         self,
         source: m.SourceFile,
-        checker: application._Checker,
+        checker: application.Checker,
         schema: Schema,
     ):
         self.source = source

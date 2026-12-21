@@ -233,7 +233,7 @@ def _in(t: m.TypeRef, file: str) -> m.TypeRef:
 class _Reader:
     """Reads the terms and the events of a checked model as the module's classes."""
 
-    def __init__(self, checker: application._Checker):
+    def __init__(self, checker: application.Checker):
         self.c = checker
         self.model = checker.model
         # The elements under descriptions and entries, read as `vard.plugin` gives

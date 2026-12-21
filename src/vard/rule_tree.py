@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from vard import model as m
 
 if TYPE_CHECKING:
-    from vard.application import Decl, _Checker
+    from vard.application import Checker, Decl
 
 # What a rule cannot use yet, by the class of an expression, for its message.
 FORMS: dict[type, str] = {
@@ -218,7 +218,7 @@ class _Context:
 class RuleTrees:
     """The rules of every description that a check reads, each as a tree. `report` takes each problem of a rule: its line and its message."""
 
-    def __init__(self, checker: _Checker, report: Callable[[int, str], None]):
+    def __init__(self, checker: Checker, report: Callable[[int, str], None]):
         self.c = checker
         self.said = report
         self.found: list[RuleTree] = []

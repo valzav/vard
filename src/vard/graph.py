@@ -9,12 +9,11 @@ of Graphify that take `--graph` read it, and the project needs no change to Grap
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 from vard import application, project_check
 from vard import model as m
 from vard import written as w
-from vard.project import Project
+from vard.project import Project, project_file
 
 # Graphify's words for an edge from a file to what it holds, to a file it imports, and
 # to a name that an import brings, and for an edge to what a declaration refines.
@@ -58,8 +57,8 @@ def graph(project: Project) -> dict:
     files, _ = project_check.checked(project)
     model = project_check.one_model(files, project)
     _, checker = application.analyze(model)
-    folder = os.path.realpath(project.folder or ".")
-    shown = {path: _shown(path, folder) for path in model.files}
+    folder = project.folder or "."
+    shown = {path: project_file(path, folder) for path in model.files}
     nodes: list[dict] = []
     edges: list[dict] = []
     drawn: set[str] = set()
@@ -99,7 +98,7 @@ class _References:
     an expression or a type writes, because nothing here tells such a name from a
     local name."""
 
-    def __init__(self, checker: application._Checker, shown: dict[str, str]):
+    def __init__(self, checker: application.Checker, shown: dict[str, str]):
         self.checker = checker
         self.files = checker.model.files
         self.shown = shown
@@ -383,12 +382,6 @@ def _declarations(
             ("rule", r.id, r.id, r.line, block.name) for r in block.prose_rules
         )
     return sorted(found, key=lambda d: d[3])
-
-
-def _shown(path: str, folder: str) -> str:
-    """A file as the graph names it: relative to the project's folder, so that the same
-    files give the same graph from whichever folder of the project the command runs."""
-    return Path(os.path.relpath(os.path.realpath(path), folder)).as_posix()
 
 
 def _file_id(file: str) -> str:

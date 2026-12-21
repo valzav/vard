@@ -103,7 +103,7 @@ def _specification(model: application.Model) -> tuple[list[str], list[Passage]]:
     walk reads a description that a file imports with those that its file imports, by
     calls inside one another, so a walk that passes Python's recursion limit is the
     error of a check that passes it, at the entry's first line."""
-    checker = application._Checker(model)
+    checker = application.Checker(model)
     try:
         checker.read_names()
         entry = model.files[model.entry]
@@ -173,7 +173,7 @@ def _planned(model: application.Model, file: str, line: int | None = None) -> st
 
 
 def _refined(
-    checker: application._Checker, file: str, block: m.Describe
+    checker: application.Checker, file: str, block: m.Describe
 ) -> list[tuple[str, m.Describe]]:
     """The description and those it refines, nearest first. A walk that stops short
     would leave out a requirement, so it is an error."""
@@ -186,7 +186,7 @@ def _refined(
     return walk
 
 
-def _imported(checker: application._Checker, chain: list[str]) -> list[Passage]:
+def _imported(checker: application.Checker, chain: list[str]) -> list[Passage]:
     """Each declaration that the specification brings, once, leaving out what the chain's
     files already print. A description named anywhere prints whole, and a term inside
     one that prints whole does not print again."""
@@ -258,7 +258,7 @@ def _imported(checker: application._Checker, chain: list[str]) -> list[Passage]:
 
 
 def _bring_read_and_named(
-    checker: application._Checker,
+    checker: application.Checker,
     chain: list[str],
     found: dict[tuple[str, int], Passage],
 ) -> None:
@@ -338,7 +338,7 @@ def _bring_read_and_named(
 
 
 def _terms_printed(
-    checker: application._Checker, file: str, block: m.Describe
+    checker: application.Checker, file: str, block: m.Describe
 ) -> list[Term]:
     """The terms that a description prints: those it holds in its block. A file's header
     prints none of its body."""
@@ -348,7 +348,7 @@ def _terms_printed(
     return [term for term in terms if block.line < term.line < end]
 
 
-def _homes(checker: application._Checker) -> dict[int, str]:
+def _homes(checker: application.Checker) -> dict[int, str]:
     """The file that declares each term, by the id of the term. An inherited element
     stands in the file that wrote it, and a specialization in its own."""
     homes: dict[int, str] = {}
@@ -363,7 +363,7 @@ def _homes(checker: application._Checker) -> dict[int, str]:
     return homes
 
 
-def _lineage(checker: application._Checker, named: Named) -> list[Named]:
+def _lineage(checker: application.Checker, named: Named) -> list[Named]:
     """A declaration with what it specializes, the base first: a child takes what its base
     writes. Only an element specializes."""
     found = [named]
@@ -373,7 +373,7 @@ def _lineage(checker: application._Checker, named: Named) -> list[Named]:
 
 
 def _named_by(
-    checker: application._Checker,
+    checker: application.Checker,
     elements: Elements,
     named: Named,
     file: str,
@@ -395,7 +395,7 @@ def _named_by(
 
 
 def _type_decl(
-    checker: application._Checker, leaf: m.TypeRef
+    checker: application.Checker, leaf: m.TypeRef
 ) -> application.Decl | None:
     """The declaration of a named type in the specification. `Shape.group` and `Enum.value`
     name their owner. A name that nothing declares is for `vard check` to report; a name of
@@ -451,7 +451,7 @@ def _leaves(written: m.TypeRef) -> Iterator[m.TypeRef]:
 
 
 def _qualified_reads(
-    checker: application._Checker, file: str
+    checker: application.Checker, file: str
 ) -> Iterator[tuple[str, str]]:
     """Each `D.x` that a file writes, where D is a description the file can name. Prose
     and comments read nothing, and an insertion in a quoted text does."""
@@ -488,11 +488,11 @@ def _code_in(text: str) -> Iterator[str]:
             yield from _code_in(hole)
 
 
-def _names_event(checker: application._Checker, step: application.ImportStep) -> bool:
+def _names_event(checker: application.Checker, step: application.ImportStep) -> bool:
     return any(e.name == step.name for e in checker.model.files[step.target].events)
 
 
-def _walks_found(checker: application._Checker, file: str, seen: set[str]) -> None:
+def _walks_found(checker: application.Checker, file: str, seen: set[str]) -> None:
     """A rule that an import names resolves in the specification of the imported file,
     so each walk up in that specification must reach the top, at any depth."""
     if file in seen:

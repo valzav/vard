@@ -602,7 +602,7 @@ def run_cases(project: Project) -> CasesRun:
 
 
 def marked(
-    checker: application._Checker, settings: Drive
+    checker: application.Checker, settings: Drive
 ) -> tuple[dict[int, str], list[str]]:
     """The lines of the checked file that `[[drive.failing]]` marks, by number, with the
     reason of each, and a problem for each mark of the file that names no `when`,

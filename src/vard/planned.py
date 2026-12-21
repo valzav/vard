@@ -123,7 +123,7 @@ def covered(model: application.Model) -> dict[int, m.Planned]:
 
 
 def built(
-    checker: application._Checker,
+    checker: application.Checker,
     item: str | None = None,
     journeys: Collection[int] = (),
 ) -> application.Model:
@@ -226,7 +226,7 @@ def built(
     return replace(model, files=files, built=True)
 
 
-def decided(checker: application._Checker, name: str) -> tuple[m.AppEvent, str] | None:
+def decided(checker: application.Checker, name: str) -> tuple[m.AppEvent, str] | None:
     """The event that a program of this name is compiled for (Schema.event), with its
     file: the first event of the name in force, in the order of the files."""
     force = application.in_force(checker)
@@ -284,7 +284,7 @@ def model_of(model: application.Model, event: str | None = None) -> application.
     return of_item
 
 
-def built_checker(checker: application._Checker) -> application._Checker:
+def built_checker(checker: application.Checker) -> application.Checker:
     """The check of the built model of a model that checks, which is the check itself
     for a model without a mark. `vard check` has found no problem in either."""
     if not marks(list(checker.model.files.values())):
@@ -293,8 +293,8 @@ def built_checker(checker: application._Checker) -> application._Checker:
 
 
 def built_with_journeys(
-    checker: application._Checker,
-) -> tuple[application._Checker, dict[int, application.Diagnostic]]:
+    checker: application.Checker,
+) -> tuple[application.Checker, dict[int, application.Diagnostic]]:
     """The check of the built model with the journeys of the entry file that a command
     runs against the implementation: each journey with a check
     (docs/language-reference.md §12.3) that reads no planned declaration. For a model
@@ -320,7 +320,7 @@ def built_with_journeys(
     return application.analyze(built(checker, journeys=staying))[1], out
 
 
-def problems(checker: application._Checker) -> list[application.Diagnostic]:
+def problems(checker: application.Checker) -> list[application.Diagnostic]:
     """What the marks of a model that checks add to its problems: a mark that repeats
     the item above it, and otherwise each problem of the built model, which says that
     a declaration without a mark reads one that a mark covers."""

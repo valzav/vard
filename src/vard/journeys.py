@@ -41,14 +41,13 @@ import os
 from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
-from pathlib import Path
 
 from vard import application, cases, project_check
 from vard import model as m
 from vard import planned as planning
 from vard.journey_cases import JourneyCase, Ref, StepCase
 from vard.journey_check import literal
-from vard.project import Project
+from vard.project import Project, project_file
 from vard.written import (
     Absent,
     Child,
@@ -87,7 +86,7 @@ def plan(project: Project) -> dict:
     return _Plan(checker, project.folder or ".").plan()
 
 
-def planner(checker: application._Checker, folder: str) -> _Plan:
+def planner(checker: application.Checker, folder: str) -> _Plan:
     """What gives the plan of a journey against the elements of a checked model.
     `vard drive --cases` asks it for the element of each step of a journey that it
     runs, on the model that the implementation meets."""
@@ -95,7 +94,7 @@ def planner(checker: application._Checker, folder: str) -> _Plan:
 
 
 class _Plan:
-    def __init__(self, checker: application._Checker, folder: str):
+    def __init__(self, checker: application.Checker, folder: str):
         self.c = checker
         self.nodes = checker.written.nodes
         self.declared = checker.facts.declared
@@ -142,10 +141,6 @@ class _Plan:
                 element["planned"] = self.planned[node.id]
         return {"elements": elements, "journeys": journeys}
 
-    def file(self, path: str) -> str:
-        """A file as the plan names it: from the folder of `vard.toml`."""
-        return Path(os.path.relpath(os.path.realpath(path), self.folder)).as_posix()
-
     def journey(
         self, path: str, journey: m.Journey, case: JourneyCase | None = None
     ) -> dict:
@@ -154,7 +149,7 @@ class _Plan:
         the built model holds no journey (docs/language-reference.md §10.6)."""
         found: dict = {
             "title": journey.title,
-            "file": self.file(path),
+            "file": project_file(path, self.folder),
             "line": journey.line,
             "actor": journey.actor,
         }

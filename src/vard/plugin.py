@@ -636,7 +636,7 @@ class Interface:
 
     def __init__(
         self,
-        checker: application._Checker,
+        checker: application.Checker,
         project: projects.Project,
         files: Sequence[str],
         tree: w.Written | None = None,

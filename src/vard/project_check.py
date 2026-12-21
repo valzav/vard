@@ -53,7 +53,7 @@ def check_model(
     path: str,
     project: Project | None = None,
     contracts: dict[str, set[str]] | None = None,
-) -> tuple[application._Checker, list[application.Diagnostic], findings.Findings]:
+) -> tuple[application.Checker, list[application.Diagnostic], findings.Findings]:
     """Check a file and what it imports, and, when its files hold a mark `planned`,
     the model without the planned declarations. When those checks find no problem, run
     the rules of its descriptions; the findings then say which ran, and which only a
@@ -67,7 +67,7 @@ def check_model(
 
 def read_model(
     path: str, project: Project | None, contracts: dict[str, set[str]] | None
-) -> tuple[application._Checker, list[application.Diagnostic]]:
+) -> tuple[application.Checker, list[application.Diagnostic]]:
     model = application.load(path, project=project)
     load_contracts(model, contracts or {})
     diagnostics, checker = application.analyze(model)
@@ -189,7 +189,7 @@ def one_model(files: list[str], project: Project) -> application.Model:
     return model
 
 
-def checked(project: Project) -> tuple[list[str], dict[str, application._Checker]]:
+def checked(project: Project) -> tuple[list[str], dict[str, application.Checker]]:
     """The files of a project, and the check of each on its own, as `vard check` checks
     it, without the rules of descriptions. A file that does not
     check, and a pattern of `[project]` that finds no file, raise Unchecked: a file
@@ -204,7 +204,7 @@ def checked(project: Project) -> tuple[list[str], dict[str, application._Checker
     if missing:
         raise Unchecked([*problems, *missing])
     contracts = contract_files(files, project)
-    checkers: dict[str, application._Checker] = {}
+    checkers: dict[str, application.Checker] = {}
     for path in files:
         try:
             checkers[path], diagnostics = read_model(path, project, contracts)
@@ -283,7 +283,7 @@ def _level_one(
 
 
 def _root_parent(
-    checker: application._Checker, root: str
+    checker: application.Checker, root: str
 ) -> list[application.Diagnostic]:
     describes = checker.model.files[root].describes
     if not describes or describes[0].base is None:
@@ -295,7 +295,7 @@ def _root_parent(
 
 
 def _unreached(
-    checker: application._Checker, path: str, roots: tuple[str, ...]
+    checker: application.Checker, path: str, roots: tuple[str, ...]
 ) -> list[application.Diagnostic]:
     chain = checker.chain_files(path)
     reached = {os.path.realpath(file) for file in chain}

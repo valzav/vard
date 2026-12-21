@@ -10,6 +10,7 @@ import contextlib
 import dataclasses
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
@@ -785,24 +786,39 @@ def _compare(
     return 1 if report.differences else 0
 
 
-def _cases(output: str | None) -> int:
-    """Print the plan of the project's interface cases: exit 2 when a file does not
-    check, and otherwise 0, also when the plan lists events or codes without a case."""
+def _write_plan(
+    build: Callable[[project.Project], dict], output: str | None
+) -> dict | None:
+    """The project's plan, written as JSON to OUTPUT or to stdout.
+
+    None when a file does not check or OUTPUT cannot be written: each problem was
+    printed, and the caller exits 2. `vard cases`, `vard journeys`, and `vard graph`
+    write their plans here, so that the JSON and the answer for a file that cannot be
+    written stay one."""
     try:
-        found = cases.plan(project.listing_project())
+        found = build(project.listing_project())
     except project_check.Unchecked as e:
         for problem in e.problems:
             print(f"vard: {problem}", file=sys.stderr)
-        return 2
+        return None
     text = json.dumps(found, indent=2, ensure_ascii=False) + "\n"
     if output:
         try:
             Path(output).write_text(text)
         except OSError as e:
             print(f"vard: {output}: {e.strerror}", file=sys.stderr)
-            return 2
+            return None
     else:
         sys.stdout.write(text)
+    return found
+
+
+def _cases(output: str | None) -> int:
+    """Print the plan of the project's interface cases: exit 2 when a file does not
+    check, and otherwise 0, also when the plan lists events or codes without a case."""
+    found = _write_plan(cases.plan, output)
+    if found is None:
+        return 2
     listed = _without_a_case(found["uncovered"])
     if listed:
         print(f"vard: {listed}; `uncovered` gives each reason", file=sys.stderr)
@@ -812,21 +828,9 @@ def _cases(output: str | None) -> int:
 def _journeys(output: str | None) -> int:
     """Print the plan of the project's journeys: exit 2 when a file does not check,
     and otherwise 0, also when a step has no way."""
-    try:
-        found = journeys.plan(project.listing_project())
-    except project_check.Unchecked as e:
-        for problem in e.problems:
-            print(f"vard: {problem}", file=sys.stderr)
+    found = _write_plan(journeys.plan, output)
+    if found is None:
         return 2
-    text = json.dumps(found, indent=2, ensure_ascii=False) + "\n"
-    if output:
-        try:
-            Path(output).write_text(text)
-        except OSError as e:
-            print(f"vard: {output}: {e.strerror}", file=sys.stderr)
-            return 2
-    else:
-        sys.stdout.write(text)
     steps = [step for journey in found["journeys"] for step in journey["steps"]]
     unserved = sum("unserved" in step for step in steps)
     elsewhere = sum("elsewhere" in step for step in steps)
@@ -842,22 +846,7 @@ def _journeys(output: str | None) -> int:
 def _graph(output: str | None) -> int:
     """Print the graph of the project's files, what they declare, and the references
     between the declarations: exit 2 when a file does not check, and otherwise 0."""
-    try:
-        found = graph.graph(project.listing_project())
-    except project_check.Unchecked as e:
-        for problem in e.problems:
-            print(f"vard: {problem}", file=sys.stderr)
-        return 2
-    text = json.dumps(found, indent=2, ensure_ascii=False) + "\n"
-    if not output:
-        sys.stdout.write(text)
-        return 0
-    try:
-        Path(output).write_text(text)
-    except OSError as e:
-        print(f"vard: {output}: {e.strerror}", file=sys.stderr)
-        return 2
-    return 0
+    return 0 if _write_plan(graph.graph, output) is not None else 2
 
 
 def _without_a_case(uncovered: list[dict]) -> str:

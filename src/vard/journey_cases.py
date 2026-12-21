@@ -32,7 +32,7 @@ from vard.scenario_cases import (
 )
 
 if TYPE_CHECKING:
-    from vard.application import _Checker
+    from vard.application import Checker
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,7 @@ NO_CHECK = (
 )
 
 
-def unchecked(c: _Checker, journey: m.Journey) -> None:
+def unchecked(c: Checker, journey: m.Journey) -> None:
     """Report the lines of a journey without a check that state a value for a run, so
     that no journey looks as if the model ran it. Each message names what to remove:
     a block that loses its lines keeps no colon."""
@@ -140,7 +140,7 @@ def unchecked(c: _Checker, journey: m.Journey) -> None:
 
 
 def read(
-    c: _Checker,
+    c: Checker,
     path: str,
     journey: m.Journey,
     shared: list[m.Expr],
@@ -159,7 +159,7 @@ class _Reader(_Values):
 
     def __init__(
         self,
-        checker: _Checker,
+        checker: Checker,
         path: str,
         journey: m.Journey,
         shared: list[m.Expr],

@@ -70,14 +70,13 @@ import copy
 import itertools
 import os
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 
 from vard import application, project_check
 from vard import model as m
 from vard import planned as planning
 from vard.interface import is_list
 from vard.model_scenarios import state_tables
-from vard.project import Project
+from vard.project import Project, project_file
 from vard.scenario_cases import EventCase, Refusal, held_key, key_text
 from vard.schema import Schema
 from vard.written import (
@@ -159,7 +158,7 @@ class Read:
     plan: dict
     origins: list[Origin]
     interface: _Plan
-    files: dict[str, application._Checker]
+    files: dict[str, application.Checker]
 
 
 @dataclass(frozen=True)
@@ -203,7 +202,7 @@ def plan(project: Project) -> dict:
     return planned(project).plan
 
 
-def elements(checker: application._Checker, folder: str) -> list[dict]:
+def elements(checker: application.Checker, folder: str) -> list[dict]:
     """Every element of a checked model, as the plan prints it in `elements`. The
     plan of the journeys prints them so too (docs/cli.md, `vard journeys`)."""
     built = _Plan(checker, {}, folder)
@@ -237,7 +236,7 @@ def declared_states(schema: Schema) -> dict[str, str]:
 
 
 def _scenarios(
-    checkers: dict[str, application._Checker],
+    checkers: dict[str, application.Checker],
 ) -> dict[tuple[str, str], list[Stated]]:
     """The scenarios of each event, by the file and the name that declare the event.
     Each file's scenarios are read from the check of that file alone, as `vard
@@ -262,7 +261,7 @@ def _scenarios(
 class _Plan:
     def __init__(
         self,
-        checker: application._Checker,
+        checker: application.Checker,
         stated: dict[tuple[str, str], list[Stated]],
         folder: str,
     ):
@@ -317,7 +316,10 @@ class _Plan:
             entry: dict = {"element": node.id, "slot": slot, "event": event}
             if code is not None:
                 entry["code"] = code
-            entry["file"], entry["line"] = self.file(node.file), node.line
+            entry["file"], entry["line"] = (
+                project_file(node.file, self.folder),
+                node.line,
+            )
             uncovered.append({**entry, "reason": reason})
 
         if not isinstance(sent.word, m.Call):
@@ -388,7 +390,7 @@ class _Plan:
         return {
             "scenario": {
                 "name": stated.scenario.name,
-                "file": self.file(stated.file),
+                "file": project_file(stated.file, self.folder),
                 "line": stated.scenario.line,
             },
             **self.gesture(node, slot, event, sent, stated),
@@ -723,7 +725,7 @@ class _Plan:
         if info is None or os.path.realpath(declared) != os.path.realpath(ref.file):
             raise Unfit(
                 f"{stated.by} does not read the state {ref.name} of "
-                f"{self.file(ref.file)}"
+                f"{project_file(ref.file, self.folder)}"
             )
         if info.composite:
             raise Unfit(
@@ -920,11 +922,6 @@ class _Plan:
             return params[at.id][value.names[0]]
         return {"value": want.value}
 
-    def file(self, path: str) -> str:
-        """A file as the plan names it: from the folder of `vard.toml`, so that the plan
-        does not depend on the folder that the command runs in."""
-        return Path(os.path.relpath(os.path.realpath(path), self.folder)).as_posix()
-
     def shown(self, node: Node) -> str:
         """An element in a reason: its name, or its kind and line."""
         if node.name is not None:
@@ -944,7 +941,7 @@ class _Plan:
             found["specializes"] = bases
         if node.name is not None:
             found["name"] = node.name
-        found["file"], found["line"] = self.file(node.file), node.line
+        found["file"], found["line"] = project_file(node.file, self.folder), node.line
         if node.params:
             found["parameters"] = [
                 {"name": name, **self.typed(t)} for name, t in node.params

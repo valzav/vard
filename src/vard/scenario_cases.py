@@ -25,7 +25,7 @@ from vard import times
 from vard.decimals import DecimalError, canonical, parse
 
 if TYPE_CHECKING:
-    from vard.application import _Checker
+    from vard.application import Checker
 
 
 class _Absent:
@@ -182,7 +182,7 @@ class _Start(Protocol):
 class Cases:
     """The case of each scenario that the model's files hold, by the scenario's id."""
 
-    def __init__(self, checker: _Checker):
+    def __init__(self, checker: Checker):
         self.c = checker
         self.found: dict[int, Case] = {}
 
@@ -231,7 +231,7 @@ class _Values:
 
     what = "a scenario"  # whose lines these are, for a message
 
-    def __init__(self, checker: _Checker, path: str):
+    def __init__(self, checker: Checker, path: str):
         self.c = checker
         self.file = path
         # Whether this reader reports the problems of the file's `given` lines.
@@ -932,7 +932,7 @@ class _Values:
 class _Reader(_Values):
     def __init__(
         self,
-        checker: _Checker,
+        checker: Checker,
         path: str,
         scenario: m.Scenario,
         shared: list[m.Expr],
@@ -1199,7 +1199,7 @@ def snapshot_table(records: dict[object, dict], keys: list[m.AppField]) -> objec
 
 
 def table_records(
-    c: _Checker, table: object, keys: list[m.AppField]
+    c: Checker, table: object, keys: list[m.AppField]
 ) -> dict[object, dict]:
     """A set of records of a snapshot, each under its key with all its fields: what
     snapshot_table reads."""
@@ -1214,13 +1214,13 @@ def table_records(
     }
 
 
-def _key_of(c: _Checker, record: dict, keys: list[m.AppField]) -> object:
+def _key_of(c: Checker, record: dict, keys: list[m.AppField]) -> object:
     if len(keys) == 1:
         return held_key(c, record[keys[0].name], keys[0])
     return tuple(held_key(c, record[f.name], f) for f in keys)
 
 
-def held_type(c: _Checker, t: m.TypeRef) -> m.TypeRef:
+def held_type(c: Checker, t: m.TypeRef) -> m.TypeRef:
     """The type of the value that a snapshot holds for a value of type t: a reference
     to a record is the identity of that record."""
     shape = c.resolve(t)
@@ -1231,7 +1231,7 @@ def held_type(c: _Checker, t: m.TypeRef) -> m.TypeRef:
     return t
 
 
-def held_key(c: _Checker, value: object, f: m.AppField) -> str:
+def held_key(c: Checker, value: object, f: m.AppField) -> str:
     """The text of the value of a field that keys a record."""
     return key_text(identity(value), c.sort(held_type(c, f.type)))
 
@@ -1278,7 +1278,7 @@ def _line(e: m.Expr) -> int:
 
 
 def edited(
-    c: _Checker, path: str, old: str, new: str
+    c: Checker, path: str, old: str, new: str
 ) -> tuple[dict[str, str], int, list[str]]:
     """The text of the file on path's chain that holds old, with new in its place; how
     many times old occurs on the chain; and the chain. The text of a scenario does not
