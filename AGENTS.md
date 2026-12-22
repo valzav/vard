@@ -27,6 +27,7 @@ Vard is a DSL for specifications. It states rules and instructions for people an
 | `tests/` | Unit tests, the lowering probe, the probe of a struct that a host function gives, the probe of the constructs that the lowering to Datalog could not run (`tests/scenarios/runs.vard`), the contract of the engines probe, whose snapshots `tests/test_evaluator.py` holds and whose answers `tests/scenarios/engines.json` records, the model of the engines probe, the model of the probe of a loaded state, the model of the probe of the transitions, the model of refusals, the model of the refusals of a transition, the model of the events without a model step, the model of the numbers that an event gives to an `int`, and the model of the lines of the evaluator that no other model reaches, whose cases `tests/test_model_evaluator.py` holds, and other scenario files in `tests/scenarios/`, and a small project in `tests/fixtures/crm`, with `scenario` declarations, an interface, a journey, two journeys with values that `vard scenarios` runs against the model, and an implementation of its events in `drive/`, which `vard drive` runs, in `tests/fixtures/sites` a model with a form that sends fields of its draft and a page whose parameter no argument decides, and in `tests/fixtures/terms` a model whose description and entries each hold an element, and one whose events read a struct that a host function gives |
 | `editors/` | A structural tree-sitter grammar for Vard, a Zed extension, and a VS Code extension that runs the Zed extension's highlight query; `editors/README.md` says how to install them and how to change the grammar |
 | `scripts/check.sh` | The quick checks for a pull request. `.github/workflows/check.yml` runs the script on each pull request and on `main`, with Python 3.13 and 3.14 |
+| `.github/workflows/release.yml` | The release: it builds the four packages from a version tag and publishes them on PyPI |
 
 ## Working rules
 
@@ -67,3 +68,14 @@ uv run vard scenarios --mutate tests/scenarios/event-rules.md tests/scenarios/ev
 The scenario files cite contract and model line numbers. After moving lines in a contract or a model that a scenario file cites, update the `sites` expectations.
 
 After editing documents, check that every relative link and anchor still resolves.
+
+The README files of the repository's root and of the plugins are also the pages of the packages on PyPI, where a relative link leads nowhere. Write their links as `https://github.com/valzav/vard/blob/main/PATH`, or with `tree` in place of `blob` for a folder.
+
+## Releasing
+
+The four packages, `vard`, `vard-react`, `vard-tables`, and `vard-webui`, are released together with one version. A release is public, and PyPI never accepts the same version twice, so release only on the owner's explicit instruction.
+
+1. In a pull request, set the new version in the four `pyproject.toml` files and in the plugins' dependency `vard==VERSION`, and run `uv lock`.
+2. After the merge, push the tag `vVERSION` on that commit of `main`.
+
+The tag starts `.github/workflows/release.yml`. It stops before it publishes anything when the commit is not on `main`, when a package has another version than the tag, or when the built packages do not install together and check an example. PyPI trusts the workflow through one publisher for each package, each with a GitHub environment of its own, `pypi-PACKAGE`: PyPI refuses two pending publishers with the same repository, workflow, and environment.

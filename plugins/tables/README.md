@@ -2,19 +2,14 @@
 
 The plugin `tables` writes the PostgreSQL tables of the states of a Vard application model: one `CREATE TABLE` statement for each state, in the model's order. The statements apply to an empty database. They are the schema that the model states, and never a migration: a migration tool compares them with a database and writes the change. The same model gives the same text, byte for byte, whatever the path of its file.
 
-The plugin is the package `vard-tables`, in the folder `plugins/tables` of the Vard repository. [docs/generators.md](../../docs/generators.md) says what a generator is, and [docs/cli.md](../../docs/cli.md#vard-generate) describes `vard generate`, the command that runs it.
+The plugin is the package `vard-tables`, in the folder `plugins/tables` of the Vard repository. [docs/generators.md](https://github.com/valzav/vard/blob/main/docs/generators.md) says what a generator is, and [docs/cli.md](https://github.com/valzav/vard/blob/main/docs/cli.md#vard-generate) describes `vard generate`, the command that runs it.
 
 ## Use
 
-Install the package where Vard is installed, from the same commit of the repository. With uv, a project names both in its `pyproject.toml`:
+Install the package where Vard is installed. With uv, in the project that uses both:
 
-```toml
-[project]
-dependencies = ["vard", "vard-tables"]
-
-[tool.uv.sources]
-vard = { git = "https://github.com/valzav/vard.git", rev = "COMMIT" }
-vard-tables = { git = "https://github.com/valzav/vard.git", rev = "COMMIT", subdirectory = "plugins/tables" }
+```sh
+uv add vard vard-tables
 ```
 
 Name the plugin in the project's `vard.toml`, with the model's file and the file that takes the tables. Both paths are relative to the folder of `vard.toml`, both are required, and the table takes no other key:
@@ -85,12 +80,12 @@ CREATE TABLE "lines" (
 | An entity | The column type of that entity's identity, and where that identity refers to a record of another entity, of the identity of that record |
 
 - **An enum** is not a PostgreSQL enum type. PostgreSQL cannot remove a value of an enum type, and it replaces a `CHECK` as it replaces any constraint. A change of the enum's values therefore changes one constraint, and PostgreSQL then checks the table's rows against it. The column orders its values as text, not in the enum's order.
-- **A reference to an entity** is not a foreign key. The model admits a reference that names no record, unless an invariant refuses it ([language-reference.md §4.8](../../docs/language-reference.md#48-states-and-invariants)), so the table admits it too.
+- **A reference to an entity** is not a foreign key. The model admits a reference that names no record, unless an invariant refuses it ([language-reference.md §4.8](https://github.com/valzav/vard/blob/main/docs/language-reference.md#48-states-and-invariants)), so the table admits it too.
 - **PostgreSQL fits a written value to its column** where it can: it cuts the spaces at the end of a text that is longer than its `varchar`, and it rounds a `numeric` to its scale and a timestamp to the microsecond. The value that it stores then is a value of the field's type. An application that must refuse the written value checks it before it writes.
 
 ## Reading the tables back
 
-The tables state what a record holds, and nothing more. An invariant, a refinement, and a stored default are not in them: `vard decide --state` checks the invariants and the refinements on the state that [vard snapshot](../../docs/cli.md#vard-snapshot) reads, and the application gives a default when it writes a record. A table's columns are the fields of its state's records, each named as the model names it, so `select *` is the state's query in the map:
+The tables state what a record holds, and nothing more. An invariant, a refinement, and a stored default are not in them: `vard decide --state` checks the invariants and the refinements on the state that [vard snapshot](https://github.com/valzav/vard/blob/main/docs/cli.md#vard-snapshot) reads, and the application gives a default when it writes a record. A table's columns are the fields of its state's records, each named as the model names it, so `select *` is the state's query in the map:
 
 ```toml
 [states.lines]
@@ -105,7 +100,7 @@ uv run vard decide model.vard state.json --state
 
 A state named as a relation of PostgreSQL's own catalog, such as `pg_class`, needs its schema in the query, as in `select * from public.pg_class`: PostgreSQL looks a name up in its catalog first.
 
-A column holds some values that a snapshot does not ([Application snapshots](../../docs/cli.md#application-snapshots)), and `vard snapshot` refuses a state that holds one: the `NaN` of a `numeric`, the `infinity` of a date or of a timestamp, and a date or a timestamp before the year 1 or after the year 9999.
+A column holds some values that a snapshot does not ([Application snapshots](https://github.com/valzav/vard/blob/main/docs/cli.md#application-snapshots)), and `vard snapshot` refuses a state that holds one: the `NaN` of a `numeric`, the `infinity` of a date or of a timestamp, and a date or a timestamp before the year 1 or after the year 9999.
 
 ## What has no table or column
 

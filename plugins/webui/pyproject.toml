@@ -19,7 +19,8 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 dependencies = [
-    "vard",
+    # The packages are released together, and a plugin is tested with the Vard of its own commit.
+    "vard==0.1.0",
 ]
 
 # Vard finds the folder of a plugin's `.vard` files by its entry point in this group,
@@ -38,6 +39,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vard_webui"]
+
+# Hatchling adds pyproject.toml, README.md, and LICENSE.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/vard_webui"]
 
 [tool.uv.sources]
 vard = { workspace = true }
