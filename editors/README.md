@@ -5,8 +5,9 @@
 | `tree-sitter-vard/` | A structural tree-sitter grammar for Vard: `grammar.js`, the indentation scanner `src/scanner.c`, the generated parser in `src/`, and corpus tests in `test/corpus/` |
 | `zed/` | A Zed extension that uses the grammar: highlights, an outline, bracket pairs, and indentation for `.vard` files and for ```` ```vard ```` and ```` ```contract ```` fences in Markdown |
 | `vscode/` | A VS Code extension: the `vard` language for `.vard` files with comments, bracket pairs, and indentation, and highlighting that runs the grammar and the highlight query of `zed/` |
+| `npm/` | The npm package `tree-sitter-vard`: the grammar, its parser as WebAssembly, and the highlight query of `zed/`, for other tools |
 | `test/` | `highlights.vard`, a sample that states the capture of its words, and `highlights.py`, which checks the highlight query against it |
-| `check.sh` | The checks of all three, which `scripts/check.sh` runs |
+| `check.sh` | The checks of all of them, which `scripts/check.sh` runs |
 
 ## What the grammar reads
 
@@ -30,6 +31,20 @@ code --install-extension vard-0.1.0.vsix --force
 `npm run package` runs `npm run build` first, which builds `vard.wasm` from `tree-sitter-vard` with `tree-sitter build --wasm`, copies `zed/languages/vard/highlights.scm` to `queries/`, and copies the repository's `LICENSE`; git ignores all three. The first build with `--wasm` downloads the wasi-sdk and binaryen to tree-sitter's cache. After a change to the grammar or to the highlight query, package and install the extension again, and run `Developer: Reload Window` in VS Code.
 
 VS Code runs no tree-sitter grammar itself, so the extension parses the text with `web-tree-sitter`, runs the highlight query, and gives VS Code the captures as semantic tokens. Where several patterns capture one node, the later pattern wins, as in Zed. A semantic token can neither overlap another nor span lines, so the extension gives each character the token of the innermost capture that holds it. `CAPTURES` in `vscode/highlight.js` names the token type of each capture. Token types that VS Code does not define, such as `instruction` for a `>` line, have TextMate scopes in `package.json` for themes that do not name them. The extension turns semantic highlighting on for Vard files, because a theme that leaves it off would show them without colors. It does not highlight ```` ```vard ```` fences in Markdown.
+
+## Publishing the npm package
+
+`npm/build.sh` fills the package `tree-sitter-vard` from `tree-sitter-vard/`, the highlight query of `zed/`, and the repository's `LICENSE`; git ignores what it writes. npm runs it before it packs or publishes the package.
+
+A release is public, and npm never accepts the same version twice, so publish only on the owner's explicit instruction. The package has a version of its own, apart from the Python packages. For each release after the first, set the version in `npm/package.json` and in `tree-sitter-vard/tree-sitter.json`, run `npm install --package-lock-only` in `npm/`, and follow [Changing the grammar](#changing-the-grammar) from step 3, because `tree-sitter.json` belongs to the grammar. The test of the package fails while the two versions differ.
+
+The owner of the package then publishes it from a clean checkout of `main`, with an npm account that has two-factor authentication:
+
+```sh
+cd editors/npm
+npm login
+nix shell nixpkgs#tree-sitter -c npm publish
+```
 
 ## Changing the grammar
 
@@ -64,4 +79,4 @@ nix shell nixpkgs#tree-sitter -c editors/check.sh
 
 The script needs `tree-sitter`, `node`, `npm`, `uv`, and a C compiler on PATH. It checks that the committed `grammar.json` and `node-types.json` are generated from `grammar.js`, runs the corpus tests with the committed parser, parses every tracked `.vard` file and every ```` ```contract ```` and ```` ```vard ```` fence without an error, compiles every Zed query against the grammar, and checks the `rev` of `zed/extension.toml`. `test/highlights.py` builds on the grammar that `tree-sitter build` makes and runs the highlight query with py-tree-sitter: it checks the captures that `test/highlights.vard` states, and runs the query on that file, on every tracked `.vard` file, and on every fence once without a limit and once with Zed's limit, and reports each capture that the limit drops. py-tree-sitter bundles an older tree-sitter than the commit that Zed pins, and the check runs the query over a whole file, while Zed runs it over the rows it shows. It does not check how Zed renders the highlights.
 
-Last, the script installs the dependencies of `vscode/` with `npm ci` and runs `npm test` there. The test builds `vard.wasm`, runs the highlight query with `web-tree-sitter`, and checks that each word of `test/highlights.vard` gets the stated capture, and the token that `CAPTURES` names for that capture. It also checks that `CAPTURES` names every capture of the query and no other, and that an inner capture, such as the braces of an `{EXPR}` hole, splits the token of the quoted text around it. It does not start VS Code, so it does not check how VS Code renders the tokens.
+Last, the script installs the dependencies of `vscode/` with `npm ci` and runs `npm test` there. The test builds `vard.wasm`, runs the highlight query with `web-tree-sitter`, and checks that each word of `test/highlights.vard` gets the stated capture, and the token that `CAPTURES` names for that capture. It also checks that `CAPTURES` names every capture of the query and no other, and that an inner capture, such as the braces of an `{EXPR}` hole, splits the token of the quoted text around it. It does not start VS Code, so it does not check how VS Code renders the tokens. The script then runs `npm test` in `npm/`, which packs the package, installs it in an empty project, and runs the example of its README there.

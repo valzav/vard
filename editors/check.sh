@@ -13,7 +13,9 @@
 #    that file, of a tracked .vard file, or of a fence.
 # 6. The VS Code extension gives each word of editors/test/highlights.vard the stated
 #    capture and the token of that capture, and nests inner tokens in outer ones.
-# 7. The grammar at the commit that editors/zed/extension.toml names is the grammar
+# 7. The npm package, packed and installed in an empty project, runs the example of its
+#    README.
+# 8. The grammar at the commit that editors/zed/extension.toml names is the grammar
 #    in the working tree, because Zed builds the grammar from that commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -64,6 +66,7 @@ uv run --quiet python editors/test/highlights.py "$scratch/vard.so" "$queries/hi
 
 # --ignore-scripts: the test needs web-tree-sitter alone, and no install script runs.
 (cd editors/vscode && npm ci --ignore-scripts --no-audit --no-fund --silent && npm test --silent)
+(cd editors/npm && npm ci --ignore-scripts --no-audit --no-fund --silent && npm test --silent)
 
 rev=$(sed -n 's/^rev = "\(.*\)"$/\1/p' editors/zed/extension.toml)
 if ! git diff --quiet "$rev" -- "$grammar"; then
