@@ -2,7 +2,7 @@
 
 The plugin `react` writes the React code of an interface that is written with `WebUI`: a module for each page and for each other declared element, the routes of the pages, and the types that the application's own code is written to. The same project gives the same files, byte for byte. When the interface holds what the plugin does not map, the command writes no file and names each such place.
 
-The plugin is the package `vard-react`, in the folder `plugins/react` of the Vard repository. [docs/generators.md](../../docs/generators.md) says what a generator is, and [docs/cli.md](../../docs/cli.md#vard-generate) describes `vard generate`, the command that runs it.
+The plugin is the package `vard-react`, in the folder `plugins/react` of the Vard repository. [docs/generators.md](https://github.com/valzav/vard/blob/main/docs/generators.md) says what a generator is, and [docs/cli.md](https://github.com/valzav/vard/blob/main/docs/cli.md#vard-generate) describes `vard generate`, the command that runs it.
 
 The generated code was compiled, and never run: the tests of this folder compile it in TypeScript's strict mode, and no browser runs it there. The application that uses it runs it, with its own components.
 
@@ -19,16 +19,10 @@ The generated code was compiled, and never run: the tests of this folder compile
 
 ## Use
 
-Install the package where Vard is installed, from the same commit of the repository, with the plugin `webui`, which gives `WebUI`. With uv, a project names the three in its `pyproject.toml`:
+Install the package where Vard is installed, with the plugin `webui`, which gives `WebUI`. With uv, in the project that uses them:
 
-```toml
-[project]
-dependencies = ["vard", "vard-react", "vard-webui"]
-
-[tool.uv.sources]
-vard = { git = "https://github.com/valzav/vard.git", rev = "COMMIT" }
-vard-react = { git = "https://github.com/valzav/vard.git", rev = "COMMIT", subdirectory = "plugins/react" }
-vard-webui = { git = "https://github.com/valzav/vard.git", rev = "COMMIT", subdirectory = "plugins/webui" }
+```sh
+uv add vard vard-react vard-webui
 ```
 
 Name the plugin in the project's `vard.toml`, beside `[project]`, which lists the files of the interface. The four settings are required, and the table takes no other key:
@@ -61,7 +55,7 @@ The generated code is written for React 19.3 and React Router 8.5 in data mode, 
 
 ## What the command writes
 
-The command reads the elements that the files of `[project]` write. For the interface of [tests/example](tests/example), it writes the nine files of [tests/expected](tests/expected). For the interface of [tests/registry/example](tests/registry/example), a page with a parameter, tabs, tables whose rows have buttons, and forms that a row opens, it writes the sixteen files of [tests/registry/expected](tests/registry/expected). For [tests/both/example](tests/both/example), one application from the two files of screens under two roots, whose pages open each other inside the frame of the application, it writes the twenty files of [tests/both/expected](tests/both/expected).
+The command reads the elements that the files of `[project]` write. For the interface of [tests/example](https://github.com/valzav/vard/tree/main/plugins/react/tests/example), it writes the nine files of [tests/expected](https://github.com/valzav/vard/tree/main/plugins/react/tests/expected). For the interface of [tests/registry/example](https://github.com/valzav/vard/tree/main/plugins/react/tests/registry/example), a page with a parameter, tabs, tables whose rows have buttons, and forms that a row opens, it writes the sixteen files of [tests/registry/expected](https://github.com/valzav/vard/tree/main/plugins/react/tests/registry/expected). For [tests/both/example](https://github.com/valzav/vard/tree/main/plugins/react/tests/both/example), one application from the two files of screens under two roots, whose pages open each other inside the frame of the application, it writes the twenty files of [tests/both/expected](https://github.com/valzav/vard/tree/main/plugins/react/tests/both/expected).
 
 | File | Contents |
 |---|---|
@@ -184,11 +178,11 @@ A frame of another form is reported: a frame that a line writes inside another e
 
 ## The tests
 
-[tests/test_react.py](tests/test_react.py) runs the command on [tests/example](tests/example), on [tests/registry/example](tests/registry/example), and on [tests/both/example](tests/both/example), and compares each file with the expected files beside each. It runs the command twice for the same bytes, and runs it on copies of the [shop](../../examples/shop) and of the [project of the fixtures](../../tests/fixtures/crm) of the repository, whose interfaces the plugin does not map, and on changed copies of the three examples.
+[tests/test_react.py](https://github.com/valzav/vard/blob/main/plugins/react/tests/test_react.py) runs the command on [tests/example](https://github.com/valzav/vard/tree/main/plugins/react/tests/example), on [tests/registry/example](https://github.com/valzav/vard/tree/main/plugins/react/tests/registry/example), and on [tests/both/example](https://github.com/valzav/vard/tree/main/plugins/react/tests/both/example), and compares each file with the expected files beside each. It runs the command twice for the same bytes, and runs it on copies of the [shop](https://github.com/valzav/vard/tree/main/examples/shop) and of the [project of the fixtures](https://github.com/valzav/vard/tree/main/tests/fixtures/crm) of the repository, whose interfaces the plugin does not map, and on changed copies of the three examples.
 
-It compiles the generated files of each example in TypeScript's strict mode against the stand-ins of [tests/app](tests/app), [tests/registry/app](tests/registry/app), and [tests/both/app](tests/both/app), which declare each part, each action, and the connection with the generated types and no code. In copies of the generated files, it checks that the compiler reports each planted error. For the first example: an argument that the event does not take, an event that the model does not have, a required argument that may be missing, and a slot that the part does not have. For the second: a declared element without the page's parameters, a form opened without its argument, a read without the page's parameters, an event without what goes beside it, a number where the event takes a text, a text where the event takes a whole number, an optional argument that may be undefined, values with no field of the input, a field that the row does not have, a tab without its name, options that are no list of texts, and a field to skip that the input does not have. For the third: a page opened without its parameter, a link to a page that the interface does not have, and a link without the page that it opens.
+It compiles the generated files of each example in TypeScript's strict mode against the stand-ins of [tests/app](https://github.com/valzav/vard/tree/main/plugins/react/tests/app), [tests/registry/app](https://github.com/valzav/vard/tree/main/plugins/react/tests/registry/app), and [tests/both/app](https://github.com/valzav/vard/tree/main/plugins/react/tests/both/app), which declare each part, each action, and the connection with the generated types and no code. In copies of the generated files, it checks that the compiler reports each planted error. For the first example: an argument that the event does not take, an event that the model does not have, a required argument that may be missing, and a slot that the part does not have. For the second: a declared element without the page's parameters, a form opened without its argument, a read without the page's parameters, an event without what goes beside it, a number where the event takes a text, a text where the event takes a whole number, an optional argument that may be undefined, values with no field of the input, a field that the row does not have, a tab without its name, options that are no list of texts, and a field to skip that the input does not have. For the third: a page opened without its parameter, a link to a page that the interface does not have, and a link without the page that it opens.
 
-The compiler, React's types, and React Router are the packages that [tests/typescript/package.json](tests/typescript/package.json) pins. Install them before the tests, which needs the network once:
+The compiler, React's types, and React Router are the packages that [tests/typescript/package.json](https://github.com/valzav/vard/blob/main/plugins/react/tests/typescript/package.json) pins. Install them before the tests, which needs the network once:
 
 ```sh
 npm ci --prefix plugins/react/tests/typescript

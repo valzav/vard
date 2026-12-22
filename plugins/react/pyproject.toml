@@ -19,7 +19,8 @@ classifiers = [
     "Topic :: Software Development :: Code Generators",
 ]
 dependencies = [
-    "vard",
+    # The packages are released together, and a plugin is tested with the Vard of its own commit.
+    "vard==0.1.0",
 ]
 
 # Vard finds a plugin by its entry point in this group, whose last part is the number
@@ -37,6 +38,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vard_react"]
+
+# Hatchling adds pyproject.toml, README.md, and LICENSE.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/vard_react"]
 
 [tool.uv.sources]
 vard = { workspace = true }

@@ -20,11 +20,11 @@ The compiler checks a specification, and its evaluator decides attempts and chec
 - `vard graph` prints a project's files, what they declare, and the references between the declarations as a graph that [Graphify](https://graphify.com) reads, for navigation.
 - `vard docs` prints the paths of the documents that the installation holds, such as the language reference.
 
-An installed Python package can add commands of its own to `vard` ([docs/cli.md](docs/cli.md#commands-of-other-packages)).
+An installed Python package can add commands of its own to `vard` ([docs/cli.md](https://github.com/valzav/vard/blob/main/docs/cli.md#commands-of-other-packages)).
 
 ## Example
 
-Part of a rule from [examples/release-gate](examples/release-gate/SKILL.md): merge a pull request only when its latest review passes and covers its exact head.
+Part of a rule from [examples/release-gate](https://github.com/valzav/vard/blob/main/examples/release-gate/SKILL.md): merge a pull request only when its latest review passes and covers its exact head.
 
 ```text
 event merged(pr) by agent:
@@ -47,13 +47,22 @@ The word `describe` does not mark the boundary. Every `.vard` file has a header,
 
 The mechanism itself belongs to the core. A description adds names, not syntax: the grammar alone decides how every line splits, and a description's rules are written in the core's expressions and read only standard facts about the model as written. Vard knows which slots a `page` has and what types they take, not what a page is.
 
-Terms are not only interface elements. In [actions.vard](examples/shop/actions.vard), `describe Server:` declares `host today: date` and `action notify_supplier(supplier_name: text)`; events read `today` in expressions and name `notify_supplier` in `effects:`.
+Terms are not only interface elements. In [actions.vard](https://github.com/valzav/vard/blob/main/examples/shop/actions.vard), `describe Server:` declares `host today: date` and `action notify_supplier(supplier_name: text)`; events read `today` in expressions and name `notify_supplier` in `effects:`.
 
-A contract has no descriptions: a `describe` inside a `contract` fence is a syntax error, and a contract declares what the host observes in its own `checks:` section. The [language reference](docs/language-reference.md) states descriptions in [§7](docs/language-reference.md#7-descriptions-and-elements), host values and actions in [§4.13](docs/language-reference.md#413-host-values-and-actions), and the rules of descriptions in [§9](docs/language-reference.md#9-rules-of-descriptions).
+A contract has no descriptions: a `describe` inside a `contract` fence is a syntax error, and a contract declares what the host observes in its own `checks:` section. The [language reference](https://github.com/valzav/vard/blob/main/docs/language-reference.md) states descriptions in [§7](https://github.com/valzav/vard/blob/main/docs/language-reference.md#7-descriptions-and-elements), host values and actions in [§4.13](https://github.com/valzav/vard/blob/main/docs/language-reference.md#413-host-values-and-actions), and the rules of descriptions in [§9](https://github.com/valzav/vard/blob/main/docs/language-reference.md#9-rules-of-descriptions).
 
 ## Install
 
-Vard needs Python 3.13 or later and [uv](https://docs.astral.sh/uv/). `vard snapshot` needs a Postgres server unless it reads a SQLite file, and so does `vard drive` unless `[drive]` of `vard.toml` names a SQLite file or a command of the project that reads the state.
+Vard needs Python 3.13 or later. `vard snapshot` needs a Postgres server unless it reads a SQLite file, and so does `vard drive` unless `[drive]` of `vard.toml` names a SQLite file or a command of the project that reads the state.
+
+With [uv](https://docs.astral.sh/uv/), add Vard to the project that uses it:
+
+```sh
+uv add vard
+uv run vard --help
+```
+
+Or run it from a checkout of this repository, which also holds the examples:
 
 ```sh
 git clone https://github.com/valzav/vard.git
@@ -64,25 +73,25 @@ uv run vard check examples/shop/ui.vard
 
 ## Documentation
 
-- [Language reference](docs/language-reference.md): syntax and semantics.
-- [Commands](docs/cli.md): every `vard` command, its options, and its exit codes.
-- [Plugins](docs/plugins.md): how a project uses a plugin, which gives it a source of `.vard` files, and how to write one.
-- [Generators](docs/generators.md): how a project uses a plugin's generator, which writes files from the specification, and how to write one.
-- [The module for a host](docs/host.md): what the program that serves a model reads of a file.
-- [Guide for coding agents](docs/agent-guide.md): what to run, in which order, what each failure asks for, and what to report, in a project that uses Vard.
-- [Examples](examples/README.md): a skill contract and an application model, with scenarios.
-- [Notation changes](src/vard/notation.md): what each breaking change of the notation changed, and how to rewrite a file.
-- [Editor support](editors/README.md): a tree-sitter grammar and a Zed extension.
-- [AGENTS.md](AGENTS.md): how to work on Vard itself, for people and coding agents.
+- [Language reference](https://github.com/valzav/vard/blob/main/docs/language-reference.md): syntax and semantics.
+- [Commands](https://github.com/valzav/vard/blob/main/docs/cli.md): every `vard` command, its options, and its exit codes.
+- [Plugins](https://github.com/valzav/vard/blob/main/docs/plugins.md): how a project uses a plugin, which gives it a source of `.vard` files, and how to write one.
+- [Generators](https://github.com/valzav/vard/blob/main/docs/generators.md): how a project uses a plugin's generator, which writes files from the specification, and how to write one.
+- [The module for a host](https://github.com/valzav/vard/blob/main/docs/host.md): what the program that serves a model reads of a file.
+- [Guide for coding agents](https://github.com/valzav/vard/blob/main/docs/agent-guide.md): what to run, in which order, what each failure asks for, and what to report, in a project that uses Vard.
+- [Examples](https://github.com/valzav/vard/blob/main/examples/README.md): a skill contract and an application model, with scenarios.
+- [Notation changes](https://github.com/valzav/vard/blob/main/src/vard/notation.md): what each breaking change of the notation changed, and how to rewrite a file.
+- [Editor support](https://github.com/valzav/vard/blob/main/editors/README.md): a tree-sitter grammar and a Zed extension.
+- [AGENTS.md](https://github.com/valzav/vard/blob/main/AGENTS.md): how to work on Vard itself, for people and coding agents.
 
 ## Status
 
-Vard is in early development, and its syntax may still change. Each breaking change raises the notation number that a project's `vard.toml` names; [notation.md](src/vard/notation.md) says what each one changed and how to rewrite a file.
+Vard is in early development, and its syntax may still change. Each breaking change raises the notation number that a project's `vard.toml` names; [notation.md](https://github.com/valzav/vard/blob/main/src/vard/notation.md) says what each one changed and how to rewrite a file.
 
 `vard drive`, `vard cases`, `vard journeys`, `vard generate`, `vard compare`, and `vard graph` are not settled: a version may change them without notice.
 
-Vard itself generates no application code. It writes only the plan of an interface's cases, with `vard cases`, the plan of a project's journeys, with `vard journeys`, and the graph of a project's declarations, with `vard graph`. A generator is a plugin, which `vard generate` runs. Two plugins of this repository hold one: [tables](plugins/tables/README.md) writes the PostgreSQL tables of a model's states, and [react](plugins/react/README.md) writes the React code of an interface that is written with `WebUI`. A third, [webui](plugins/webui/README.md), generates nothing: it gives `WebUI`, a description of the terms of an interface in a web browser, to the projects that name it.
+Vard itself generates no application code. It writes only the plan of an interface's cases, with `vard cases`, the plan of a project's journeys, with `vard journeys`, and the graph of a project's declarations, with `vard graph`. A generator is a plugin, which `vard generate` runs. Two plugins of this repository hold one: [tables](https://github.com/valzav/vard/blob/main/plugins/tables/README.md) writes the PostgreSQL tables of a model's states, and [react](https://github.com/valzav/vard/blob/main/plugins/react/README.md) writes the React code of an interface that is written with `WebUI`. A third, [webui](https://github.com/valzav/vard/blob/main/plugins/webui/README.md), generates nothing: it gives `WebUI`, a description of the terms of an interface in a web browser, to the projects that name it.
 
 ## License
 
-Vard is licensed under the [Apache License 2.0](LICENSE).
+Vard is licensed under the [Apache License 2.0](https://github.com/valzav/vard/blob/main/LICENSE).
