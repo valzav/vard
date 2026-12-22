@@ -1,0 +1,19 @@
+[project]
+notation = 1
+roots = ["specs/installation.vard"]
+files = ["specs/*.vard"]
+
+[plugins.webui]
+
+[plugins.react]
+out = "src/generated"
+parts = "@/parts"
+actions = "@/actions"
+connection = "@/connection"
+
+[drive]
+map = "state.toml"
+load = ["node", "load.js"]
+send = ["node", "send.js"]
+perform = ["node", "perform.mjs"]
+sqlite = "tenants.db"
