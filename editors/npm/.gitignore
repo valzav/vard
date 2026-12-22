@@ -1,0 +1,9 @@
+node_modules/
+# build.sh writes these from the grammar, the Zed query, and the repository's license.
+grammar.js
+tree-sitter.json
+tree-sitter-vard.wasm
+queries/
+src/
+LICENSE
+*.tgz
