@@ -81,4 +81,4 @@ The four packages, `vard`, `vard-react`, `vard-tables`, and `vard-webui`, are re
 
 The tag starts `.github/workflows/release.yml`. It stops before it publishes anything when the commit is not on `main`, when a package has another version than the tag, or when the built packages do not install together and check an example. PyPI trusts the workflow through one publisher for each package, each with a GitHub environment of its own, `pypi-PACKAGE`: PyPI refuses two pending publishers with the same repository, workflow, and environment.
 
-The release workflow does not publish the npm packages. Publish `packages/vard` by hand with `npm publish` in its folder, on the owner's explicit instruction.
+The release workflow does not publish the npm packages. `packages/vard` is not published. npm refuses its name, `vard`, as too similar to the names of other packages, so it needs another name first. When it has one, publish it by hand with `npm publish` in its folder, on the owner's explicit instruction.

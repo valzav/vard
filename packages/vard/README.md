@@ -1,6 +1,8 @@
 # vard for JavaScript
 
-The npm package `vard` performs the interface cases of a [Vard](https://github.com/valzav/vard) specification on a running web application, in a browser. A Vard specification states an application's events and the screens that send them. From it, `vard drive --cases` makes one case for each way in which a scenario goes through the interface: open this page, press this button, fill this form, submit it, and the event is admitted or refused. This package makes the gestures and checks what the page then shows, and Vard checks the state that the application stored.
+**This package is not published on npm yet.** [Install](#install) says how to use it from a checkout of this repository.
+
+The package performs the interface cases of a [Vard](https://github.com/valzav/vard) specification on a running web application, in a browser. A Vard specification states an application's events and the screens that send them. From it, `vard drive --cases` makes one case for each way in which a scenario goes through the interface: open this page, press this button, fill this form, submit it, and the event is admitted or refused. This package makes the gestures and checks what the page then shows, and Vard checks the state that the application stored.
 
 The package finds buttons, inputs, and tables by the texts that a person reads, so the application needs no test ids.
 
@@ -10,8 +12,17 @@ This first version performs one shape of case: [a form in a dialog](#what-it-per
 
 The package runs beside the command `vard`, which is a Python package. It brings no command of its own.
 
+Pack it in a checkout of this repository. The command writes the file `vard-0.1.0.tgz` into `packages/vard`:
+
 ```sh
-npm install --save-dev vard playwright
+cd packages/vard
+npm pack
+```
+
+Then install that file in your project:
+
+```sh
+npm install --save-dev PATH/TO/vard-0.1.0.tgz playwright
 npx playwright install chromium
 uv add --dev vard vard-webui
 ```
