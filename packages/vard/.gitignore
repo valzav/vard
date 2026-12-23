@@ -1,0 +1,4 @@
+node_modules/
+# npm pack copies the license of the repository.
+LICENSE
+*.tgz

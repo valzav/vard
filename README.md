@@ -81,6 +81,7 @@ uv run vard check examples/shop/ui.vard
 - [Guide for coding agents](https://github.com/valzav/vard/blob/main/docs/agent-guide.md): what to run, in which order, what each failure asks for, and what to report, in a project that uses Vard.
 - [Examples](https://github.com/valzav/vard/blob/main/examples/README.md): a skill contract and an application model, with scenarios.
 - [Notation changes](https://github.com/valzav/vard/blob/main/src/vard/notation.md): what each breaking change of the notation changed, and how to rewrite a file.
+- [Interface cases in a browser](https://github.com/valzav/vard/blob/main/packages/vard/README.md): a JavaScript package that performs the cases of `vard drive --cases` on a web application.
 - [Editor support](https://github.com/valzav/vard/blob/main/editors/README.md): a tree-sitter grammar and a Zed extension.
 - [AGENTS.md](https://github.com/valzav/vard/blob/main/AGENTS.md): how to work on Vard itself, for people and coding agents.
 

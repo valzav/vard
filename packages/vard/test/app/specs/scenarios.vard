@@ -1,0 +1,12 @@
+describe InstallationScenarios as Installation from "installation.vard"
+    > Scenarios of the events of installation.vard.
+
+scenario "Adding a tenant keeps the other tenants":
+    given tenants == {Tenant(tenant: "alpha")}
+    when add_tenant(tenant: "beta") by administrator
+    then after.tenants == {Tenant(tenant: "alpha"), Tenant(tenant: "beta")}
+    never after.tenants == {Tenant(tenant: "beta")}
+    refused tenant_on_list if tenant == "alpha"
+    refused name_not_addressable if tenant == ""
+    refused name_not_addressable if tenant == "admin"
+    refused not_permitted if missing actor

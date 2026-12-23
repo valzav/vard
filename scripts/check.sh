@@ -9,7 +9,8 @@
 # interface, read states from a temporary Postgres cluster with `vard snapshot`, and run
 # `vard check` on every example of the documents in docs/. The script also runs `vard check`
 # on every contract and on every application model file, those of the plugins included. It runs
-# editors/check.sh, the checks of the tree-sitter grammar and the Zed extension.
+# editors/check.sh, the checks of the tree-sitter grammar and the Zed extension, and the test
+# of the npm package in packages/vard, which runs an application in a browser.
 # Mutation runs are not part of it; AGENTS.md says when to run them.
 #
 # A step's output is printed only when the step fails.
@@ -75,6 +76,11 @@ for f in examples/shop/*.vard plugins/*/src/*/*.vard plugins/*/tests/example/*.v
 	step "vard check $f" uv run vard check "$f"
 done
 step "editors/check.sh" editors/check.sh
+# The npm package vard performs the cases of a running application in a browser. A first run
+# downloads the packages and the browser that the lock file pins.
+step "npm ci packages/vard" npm ci --ignore-scripts --prefix packages/vard
+step "playwright install" packages/vard/node_modules/.bin/playwright install --only-shell chromium
+step "npm test packages/vard" npm test --prefix packages/vard
 
 if ((${#failed[@]})); then
 	echo "${#failed[@]} failed: ${failed[*]}"

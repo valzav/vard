@@ -1,0 +1,2 @@
+[states.tenants]
+query = "select tenant from tenants"

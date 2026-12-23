@@ -4,7 +4,7 @@ The plugin `react` writes the React code of an interface that is written with `W
 
 The plugin is the package `vard-react`, in the folder `plugins/react` of the Vard repository. [docs/generators.md](https://github.com/valzav/vard/blob/main/docs/generators.md) says what a generator is, and [docs/cli.md](https://github.com/valzav/vard/blob/main/docs/cli.md#vard-generate) describes `vard generate`, the command that runs it.
 
-The generated code was compiled, and never run: the tests of this folder compile it in TypeScript's strict mode, and no browser runs it there. The application that uses it runs it, with its own components.
+The tests of this folder compile the generated code in TypeScript's strict mode, and no browser runs it there. The test of the npm package [`vard`](https://github.com/valzav/vard/tree/main/packages/vard) runs the code of one example, [tests/example](https://github.com/valzav/vard/tree/main/plugins/react/tests/example), in a browser: it opens the page, submits the form, and reads the table. The code of the other examples was compiled, and never run.
 
 ## Contents
 
